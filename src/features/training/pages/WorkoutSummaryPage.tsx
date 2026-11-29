@@ -233,8 +233,9 @@ export function WorkoutSummaryPage() {
 
   async function handleDelete() {
     if (workoutId === undefined) return;
-    await deleteWorkout(workoutId);
+    // Close first: the best-effort share-link cleanup can take a moment online.
     setShowDelete(false);
+    await deleteWorkout(workoutId);
     navigate(closeTo);
   }
 

@@ -33,12 +33,12 @@ function useOnline(): boolean {
 
 const errorText = (err: unknown) => shareLinkErrorMessage(err, navigator.onLine);
 
-/** Why a link cannot be made right now, or null when it can. */
-function unavailableReason(online: boolean, payloadError: string | null): string | null {
+/** Why links cannot be used right now (no server, login or network), or null. */
+function unavailableReason(online: boolean): string | null {
   if (!backendConfigured()) return 'Een deellink kan alleen met een server. Deel de training als tekst.';
   if (!hasStoredIdentity()) return 'Log in om een deellink te maken.';
   if (!online) return 'Je bent offline. Maak een deellink als je weer verbinding hebt.';
-  return payloadError;
+  return null;
 }
 
 /** Shares a URL via the OS share sheet, else copies it. */
@@ -83,7 +83,10 @@ interface WorkoutShareSheetProps {
  */
 export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onShareText }: WorkoutShareSheetProps) {
   const online = useOnline();
-  const reason = unavailableReason(online, payload.ok ? null : payload.error);
+  const reason = unavailableReason(online);
+  // A payload that cannot be built (nothing done, too large) blocks only creating;
+  // the existing links stay visible and revocable.
+  const payloadError = payload.ok ? null : payload.error;
   const reasonId = useId();
   const [expanded, setExpanded] = useState(false);
   const [days, setDays] = useState<number>(DEFAULT_SHARE_DAYS);
@@ -212,10 +215,21 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
                   ))}
                 </div>
               </div>
-              <Button size="lg" className="w-full" disabled={busy} onClick={() => void makeLink()}>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={busy || payloadError !== null}
+                aria-describedby={payloadError !== null ? `${reasonId}-payload` : undefined}
+                onClick={() => void makeLink()}
+              >
                 <Link2 className="h-4 w-4" aria-hidden="true" />
                 {busy ? 'Link maken…' : 'Link maken'}
               </Button>
+              {payloadError !== null && (
+                <p id={`${reasonId}-payload`} className="text-caption text-muted">
+                  {payloadError}
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-caption text-danger">
                   {error}

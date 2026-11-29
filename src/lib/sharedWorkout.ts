@@ -118,7 +118,11 @@ const CONTROL_ALL = /[\u0000-\u001f\u007f]/g;
 /** Removes control characters, collapses whitespace and cuts at `max` with an ellipsis. */
 export function cleanText(value: string, max: number): string {
   const clean = value.replace(CONTROL_ALL, '').replace(/\s+/g, ' ').trim();
-  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+  if (clean.length <= max) return clean;
+  let cut = clean.slice(0, max - 1);
+  // Never leave half of a surrogate pair (emoji) at the end.
+  if (/[\ud800-\udbff]$/.test(cut)) cut = cut.slice(0, -1);
+  return `${cut}…`;
 }
 
 const round1 = (n: number) => {

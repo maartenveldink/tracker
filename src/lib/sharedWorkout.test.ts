@@ -394,5 +394,7 @@ describe('cleanText', () => {
   it('drops control characters, collapses spaces and cuts at 80 with an ellipsis', () => {
     expect(cleanText('  a\u0000b   c\n', 80)).toBe('ab c');
     expect(cleanText('y'.repeat(100), 80)).toBe(`${'y'.repeat(79)}…`);
+    // An emoji (surrogate pair) on the cut is dropped whole.
+    expect(cleanText(`${'y'.repeat(78)}💪💪`, 80)).toBe(`${'y'.repeat(78)}…`);
   });
 });

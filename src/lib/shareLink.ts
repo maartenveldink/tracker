@@ -117,7 +117,7 @@ interface ErrorLike {
   status?: unknown;
   isAbort?: unknown;
   message?: unknown;
-  response?: { message?: unknown } | null;
+  response?: { message?: unknown; data?: unknown } | null;
 }
 
 const asErrorLike = (err: unknown): ErrorLike => (typeof err === 'object' && err !== null ? err : {}) as ErrorLike;
@@ -125,7 +125,14 @@ const asErrorLike = (err: unknown): ErrorLike => (typeof err === 'object' && err
 /** The server's "Maximaal 50 actieve links" answer. */
 function isLimitError(err: unknown): boolean {
   const e = asErrorLike(err);
-  return /maximaal\s*50/i.test([e.message, e.response?.message].filter(m => typeof m === 'string').join(' '));
+  // The hook's BadRequestError lands in `message`; a field error would sit in `response.data`.
+  let data = '';
+  try {
+    data = JSON.stringify(e.response?.data ?? '');
+  } catch {
+    // ignore
+  }
+  return /maximaal\s*50/i.test([e.message, e.response?.message, data].filter(m => typeof m === 'string').join(' '));
 }
 
 const OFFLINE = 'Je bent offline. Maak de link als je weer verbinding hebt.';
@@ -204,15 +211,20 @@ export function createShareLink(payload: SharedWorkoutPayload, workoutId: string
         expiresAt: expiresAt.toISOString(),
       });
     await syncNow().catch(() => undefined);
+    // The workout may not be on the server yet: `syncNow` returns at once while a
+    // sync is running (it only queues one). On a 400 that is not the limit, sync
+    // again and retry with a growing pause (a fresh token each attempt).
+    const pauses = [1500, 3000];
     let record;
-    try {
-      record = await create();
-    } catch (err) {
-      // The workout may not have reached the server yet (a sync was running): sync once more and retry.
-      if (asErrorLike(err).status !== 400 || isLimitError(err)) throw err;
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      await syncNow().catch(() => undefined);
-      record = await create();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        record = await create();
+        break;
+      } catch (err) {
+        if (attempt >= pauses.length || asErrorLike(err).status !== 400 || isLimitError(err)) throw err;
+        await new Promise(resolve => setTimeout(resolve, pauses[attempt]));
+        await syncNow().catch(() => undefined);
+      }
     }
     const [link] = toShareLinks([record], new Date(0), origin());
     if (!link) throw new ShareLinkError('De link is gemaakt, maar kon niet worden gelezen. Vernieuw de lijst.');
@@ -254,9 +266,12 @@ export async function deleteShareLinksForWorkout(workoutId: string, timeoutMs = 
     });
     await Promise.all(records.map(r => pb.collection(SHARE_COLLECTION).delete(r.id)));
   };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([run(), new Promise<void>(resolve => setTimeout(resolve, timeoutMs))]);
+    await Promise.race([run(), new Promise<void>(resolve => (timer = setTimeout(resolve, timeoutMs)))]);
   } catch {
     // Silent: deleting the workout must never fail because of its links.
+  } finally {
+    clearTimeout(timer);
   }
 }

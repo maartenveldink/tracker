@@ -116,6 +116,9 @@ describe('shareLinkErrorMessage', () => {
     expect(shareLinkErrorMessage({ status: 400, response: { message: 'Failed to create record.' } }, true)).toMatch(
       /geweigerd/,
     );
+    expect(
+      shareLinkErrorMessage({ status: 400, response: { message: 'x', data: { owner: { message: 'Maximaal 50 actieve links' } } } }, true),
+    ).toMatch(/50 actieve links/);
     expect(shareLinkErrorMessage({ status: 404 }, true)).toMatch(/niet beschikbaar/);
     expect(shareLinkErrorMessage({ status: 500 }, true)).toMatch(/mislukt/);
     expect(shareLinkErrorMessage(new ShareLinkError('Eigen melding.'), true)).toBe('Eigen melding.');
