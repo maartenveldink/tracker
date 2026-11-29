@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "title": "Vrije training",
+  "date": "2026-11-29",
+  "durationMin": 18,
+  "headline": {
+    "celebrate": false,
+    "title": "Training voltooid",
+    "subline": "Dit is je startpunt: volgende keer zie je hier hoe je vooruitgaat."
+  },
+  "totals": { "sets": 2, "volumeKg": 0, "exercises": 1 },
+  "highlights": { "prs": [], "improved": [] },
+  "exercises": [
+    {
+      "name": "Push-up",
+      "status": "new",
+      "sets": [
+        { "n": 1, "weight": 0, "reps": 20 },
+        { "n": 2, "weight": 0, "reps": 15 }
+      ]
+    }
+  ]
+}
