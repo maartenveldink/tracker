@@ -14,6 +14,11 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
 - `entrypoint.sh`: creates the superuser from env, then `pocketbase serve` on `$PORT`.
 - `pb_migrations/`: the collection schema as code (auto-applied on start).
 - `pb_hooks/signup.pb.js`: closed sign-up (first account only).
+- `pb_hooks/share.pb.js`: public share page `GET /s/{token}` (no login; 200/404/410, contract in
+  `../docs/shared-workout-format.md`). The HTML is rendered by the pure `pb_hooks/lib/sharePage.js`,
+  tested with Vitest in `test/sharePage.test.js` (`npm test`; `test/loadHookLib.js` loads a CommonJS
+  hook lib the way the JSVM does). `og:image` is `<TRACKER_PUBLIC_URL>/pwa-512x512.png`
+  (from `public/`, built into `/pb_public`). The route skips PocketBase's request log so tokens stay out of `_logs`.
 
 ## Configuration (environment)
 
@@ -23,6 +28,7 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
 | `PB_DATA_DIR` | Data dir (SQLite + uploads). Default `/data`. **Must be persistent.** |
 | `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | If both are set, the superuser is created/updated on every start. Set them in the beheerpagina (never in git). |
 | `TRACKER_ALLOW_SIGNUP` | `true` allows registration beyond the first account. Default: closed. |
+| `TRACKER_PUBLIC_URL` | Base URL for the share page's `og:url`/`og:image` (never taken from the `Host` header). Default `https://tracker.app.maartenveldink.nl`. |
 
 ## Persistence (important)
 
