@@ -55,9 +55,19 @@ function isObject(v) {
 function str(v, max) {
   if (typeof v !== 'string') return null;
   // eslint-disable-next-line no-control-regex
-  var s = v.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  var s = v
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    // Invisible and bidi-control characters (no spoofing by reordering text on a public page).
+    .replace(/[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!s) return null;
-  if (s.length > max) s = s.slice(0, max - 1) + '…';
+  if (s.length > max) {
+    s = s.slice(0, max - 1);
+    // Never leave half a surrogate pair behind.
+    if (/[\ud800-\udbff]$/.test(s)) s = s.slice(0, -1);
+    s += '…';
+  }
   return s;
 }
 
@@ -66,6 +76,13 @@ function num(v) {
   if (typeof v !== 'number') return null;
   var n = Number(v);
   return isFinite(n) ? n : null;
+}
+
+/** A finite number with abs <= limit, rounded to one decimal, or null. */
+function dec(v, limit) {
+  var n = num(v);
+  if (n === null || Math.abs(n) > limit) return null;
+  return Math.round(n * 10) / 10;
 }
 
 function int(v, min, max) {
@@ -168,14 +185,16 @@ function plural(n, one, many) {
 // ---------------------------------------------------------------------------
 // Payload -> a clean view model (whitelist only)
 
-var STATUSES = { improved: true, same: true, worse: true, 'new': true };
+function isStatus(v) {
+  return v === 'improved' || v === 'same' || v === 'worse' || v === 'new';
+}
 
 function readSet(s) {
   if (!isObject(s)) return null;
   var n = int(s.n, 1, 1000);
-  var weight = num(s.weight);
+  var weight = dec(s.weight, 1000);
   var reps = int(s.reps, 0, 1000);
-  if (n === null || weight === null || weight < 0 || weight > 1000 || reps === null) return null;
+  if (n === null || weight === null || weight < 0 || reps === null) return null;
   var side = s.side === 'left' || s.side === 'right' ? s.side : null;
   return { n: n, side: side, weight: weight, reps: reps };
 }
@@ -189,15 +208,15 @@ function readExercise(e) {
     var set = readSet(s);
     if (set) sets.push(set);
   });
-  var status = typeof e.status === 'string' && STATUSES[e.status] ? e.status : null;
+  var status = isStatus(e.status) ? e.status : null;
   var superset = typeof e.superset === 'string' && /^[A-Z]$/.test(e.superset) ? e.superset : null;
   return {
     name: name,
     superset: superset,
     status: status,
     pr: e.pr === true,
-    avg1RMKg: num(e.avg1RMKg),
-    avg1RMDeltaKg: num(e.avg1RMDeltaKg),
+    avg1RMKg: dec(e.avg1RMKg, 10000),
+    avg1RMDeltaKg: dec(e.avg1RMDeltaKg, 10000),
     sets: sets,
   };
 }
@@ -209,18 +228,18 @@ function readHighlights(h) {
     arr(h.prs, LIMITS.highlights).forEach(function (p) {
       if (!isObject(p)) return;
       var exercise = str(p.exercise, 80);
-      if (exercise) prs.push({ exercise: exercise, oneRMKg: num(p.oneRMKg), deltaKg: num(p.deltaKg) });
+      if (exercise) prs.push({ exercise: exercise, oneRMKg: dec(p.oneRMKg, 10000), deltaKg: dec(p.deltaKg, 10000) });
     });
     arr(h.improved, LIMITS.highlights).forEach(function (p) {
       if (!isObject(p)) return;
       var exercise = str(p.exercise, 80);
       if (!exercise) return;
-      var repsDelta = num(p.repsDelta);
+      var repsDelta = int(p.repsDelta, 1, 100000);
       improved.push({
         exercise: exercise,
-        deltaKg: num(p.deltaKg),
-        repsDelta: repsDelta !== null && repsDelta > 0 ? Math.round(repsDelta) : null,
-        volumeDeltaKg: num(p.volumeDeltaKg),
+        deltaKg: dec(p.deltaKg, 10000),
+        repsDelta: repsDelta,
+        volumeDeltaKg: int(p.volumeDeltaKg, -10000000, 10000000),
       });
     });
   }
@@ -232,8 +251,8 @@ function readMuscles(list) {
   arr(list, LIMITS.muscles).forEach(function (m) {
     if (!isObject(m)) return;
     var name = str(m.name, 80);
-    var volume = num(m.volumeKg);
-    if (name && volume !== null && volume >= 0) out.push({ name: name, volumeKg: Math.round(volume) });
+    var volume = int(m.volumeKg, 0, 10000000);
+    if (name && volume !== null) out.push({ name: name, volumeKg: volume });
   });
   // Stable descending sort by volume (the contract says the client sorts; be safe).
   return out
@@ -499,7 +518,7 @@ function nameHtml(ex) {
 function comparisonHtml(ex) {
   var c = comparison(ex);
   if (!c) return '';
-  return '<p class="' + c.cls + '">' + escapeHtml((c.arrow || '') + c.text) + '</p>';
+  return '<p class="' + escapeHtml(c.cls) + '">' + escapeHtml((c.arrow || '') + c.text) + '</p>';
 }
 
 function exerciseCardHtml(ex) {
@@ -536,7 +555,7 @@ function supersetHtml(label, members) {
     .join('');
   return (
     '<article class="card superset">' +
-    '<p class="eyebrow">Superset ' + label + '</p>' +
+    '<p class="eyebrow">Superset ' + escapeHtml(label) + '</p>' +
     members
       .map(function (m) { return '<div class="member">' + nameHtml(m) + comparisonHtml(m) + '</div>'; })
       .join('') +
@@ -594,11 +613,11 @@ function highlightsHtml(h) {
     }
     if (r.improved) {
       var parts = [];
-      if (r.improved.deltaKg !== null) {
-        parts.push('Gem. 1RM ' + (r.improved.deltaKg > 0 && r.improved.deltaKg < 0.05 ? '+<0,1' : formatSigned(r.improved.deltaKg)) + ' kg');
+      if (r.improved.deltaKg !== null && r.improved.deltaKg > 0) {
+        parts.push('Gem. 1RM ' + formatSigned(r.improved.deltaKg) + ' kg');
       }
       if (r.improved.repsDelta) parts.push('+' + plural(r.improved.repsDelta, 'herhaling', 'herhalingen'));
-      if (r.improved.volumeDeltaKg !== null) parts.push(formatSigned(Math.round(r.improved.volumeDeltaKg)) + ' kg volume');
+      if (r.improved.volumeDeltaKg !== null) parts.push(formatSigned(r.improved.volumeDeltaKg) + ' kg volume');
       if (parts.length) html += '<p class="muted">' + escapeHtml(parts.join(' · ') + ' t.o.v. vorige keer') + '</p>';
     }
     return html + '</li>';

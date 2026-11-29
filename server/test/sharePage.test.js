@@ -474,3 +474,70 @@ describe('Dutch number, duration and date formatting', () => {
     expect(page.ogDescription(full()).length).toBeLessThanOrEqual(200);
   });
 });
+
+describe('review hardening', () => {
+  const evil = `<script>alert("x")</script>'&</style>`;
+  const escaped = '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&#39;&amp;&lt;/style&gt;';
+
+  it('escapes hostile names in the superset table (th and member headings)', () => {
+    const p = full();
+    p.exercises[2].name = evil;
+    p.exercises[3].name = `${evil}2`;
+    const html = page.renderSharePage(p, opts);
+    expect(html).toContain('class="card superset"');
+    expect(html).toContain(`<th scope="col">${escaped}</th>`);
+    expect(html).toContain(`<th scope="col">${escaped}2</th>`);
+    expect(html).toContain(`<h3>${escaped}</h3>`);
+    expect(html).not.toMatch(/<script/i);
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+  });
+
+  it('only accepts the four real statuses, not prototype keys', () => {
+    for (const status of ['constructor', '__proto__', 'toString', 'hasOwnProperty', ['new'], 1]) {
+      const p = minimal();
+      p.exercises[0].status = status;
+      const html = page.renderSharePage(p, opts);
+      expect(html).not.toContain('class="cmp');
+      expect(html).not.toContain('vorige');
+    }
+  });
+
+  it('ignores __proto__ keys and non-string superset labels', () => {
+    const p = JSON.parse(
+      '{"__proto__":{"title":"PROTO"},"v":1,"title":"Echt","date":"2026-11-29","exercises":[' +
+        '{"name":"A1","superset":["A"],"status":"new","sets":[{"n":1,"weight":10,"reps":5}]},' +
+        '{"name":"A2","superset":["A"],"status":"new","sets":[{"n":1,"weight":10,"reps":5}]}]}',
+    );
+    const html = page.renderSharePage(p, opts);
+    expect(html).toContain('<h1>Echt</h1>');
+    expect(html).not.toContain('PROTO');
+    expect(html).not.toContain('Superset');
+  });
+
+  it('drops out-of-range numbers instead of printing them', () => {
+    const p = full();
+    p.exercises[0].avg1RMKg = 1e300;
+    p.exercises[0].avg1RMDeltaKg = 1e300;
+    p.highlights.prs[0].oneRMKg = 1e300;
+    p.highlights.improved[0].deltaKg = -2;
+    p.highlights.improved[0].volumeDeltaKg = 1e300;
+    p.muscleVolume[0].volumeKg = 1e300;
+    p.exercises[1].sets[0].weight = 0.04;
+    const t = text(page.renderSharePage(p, opts));
+    expect(t).not.toMatch(/e\+|1\.e/);
+    expect(t).not.toContain('Quadriceps');
+    expect(t).toContain('Hoger dan vorige keer');
+    expect(t).toContain('Squat Persoonlijk record! +3 herhalingen t.o.v. vorige keer');
+    expect(t).toContain('Set 1 10 reps');
+  });
+
+  it('strips bidi/zero-width characters and never splits a surrogate pair', () => {
+    const p = minimal();
+    p.title = 'Push‮day​⁦x';
+    expect(page.renderSharePage(p, opts)).toContain('<h1>Pushdayx</h1>');
+    p.title = 'a'.repeat(78) + '😀😀';
+    const h1 = page.renderSharePage(p, opts).match(/<h1>(.*)<\/h1>/)[1];
+    expect(h1).toBe('a'.repeat(78) + '…');
+    expect(/[\ud800-\udbff](?![\udc00-\udfff])/.test(h1)).toBe(false);
+  });
+});
