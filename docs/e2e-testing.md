@@ -136,7 +136,7 @@ are semantic and style-independent.
 | `superset-group`  | superset wrapper (schema editor, suggested workout & live workout) | asserting a group exists / is dissolved |
 | `exercise-edit-card` | the shared collapsible exercise card (schema editor and suggested workout; toggle = `button[aria-expanded]`) | scoping actions to one row; `schemaEditor.expand(name)` / `suggest.expand(nth)` open it first, the superset button, swap and steppers only exist expanded |
 | `current-exercise`| the current exercise on the live screen | following the app's focus (name, set list) |
-| `planned-reps`    | chip "Schema: 3 × 8–12 · 60 kg" next to "Vorige keer" (absent without a plan); the set card shows `set-goal` ("Doel 8–12") | asserting the schema expectation |
+| `set-goal` / `set-goal-weight` | set card: "Doel 8–12" under Herhalingen, "Doel 60 kg" under Gewicht (each absent without a plan / without a positive planned weight; there is no chip at the top) | asserting the schema expectation |
 | `weight-input`    | weight input in the set card (live workout) | entering weight |
 | `reps-input`      | reps input in the set card (live workout)   | entering reps |
 | `set-row`         | a set dot in the set progress (one per set, bilateral exercises), `data-state` done/open/todo, `aria-pressed` = opened | counting sets, opening a set |

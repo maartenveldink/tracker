@@ -69,7 +69,7 @@ import {
   type PartRef,
 } from '../lib/supersetRegistration';
 import { LiveSetCard } from '../components/LiveSetCard';
-import { plannedSummary, setGoalText } from '../lib/plannedReps';
+import { setGoalText, setGoalWeightText } from '../lib/plannedReps';
 import { LiveDoneList } from '../components/LiveDoneList';
 import { LiveRestRing, type RestTimerState } from '../components/LiveRestRing';
 import { LiveRestBar } from '../components/LiveRestBar';
@@ -835,7 +835,6 @@ export function WorkoutPage() {
   });
 
   const goal = currentExercise?.goal;
-  const plannedLine = current ? plannedSummary(sets) : null;
   const title = finished
     ? exercises.length === 0 ? 'Vrije training' : 'Training klaar'
     : nameOf(current!.exerciseId);
@@ -932,14 +931,6 @@ export function WorkoutPage() {
           </h1>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-body text-muted">{subline}</span>
-            {plannedLine && (
-              <span
-                data-testid="planned-reps"
-                className="rounded-chip bg-line px-2.5 py-1 text-caption font-semibold text-accent-2"
-              >
-                Schema: {plannedLine}
-              </span>
-            )}
             {goal && (
               <span className="rounded-chip bg-line px-2.5 py-1 text-caption font-semibold text-accent">
                 Doel: {formatDecimal(goal.weight)} kg × {goal.reps}
@@ -1007,6 +998,7 @@ export function WorkoutPage() {
                 stepLabel={stepLabel}
                 inputError={inputError}
                 goalText={setGoalText(openSet)}
+                goalWeightText={setGoalWeightText(openSet)}
               />
             )}
             {inputError && (

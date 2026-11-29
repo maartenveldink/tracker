@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/app';
 
 test.describe('Geplande reps in de live training', () => {
-  test('toont schema-verwachting bij de oefening en in de set-kaart', async ({ schemaImport, startWorkout, page }) => {
+  test('toont doel-reps en doel-gewicht in de set-kaart', async ({ schemaImport, startWorkout, page }) => {
     await schemaImport.goto();
     await schemaImport.paste({
       name: 'Range Test',
@@ -14,14 +14,15 @@ test.describe('Geplande reps in de live training', () => {
 
     await startWorkout.goto();
     await startWorkout.start('Range Test');
-    await expect(page.getByTestId('planned-reps')).toContainText('Schema: 3 × 8–12 · 60 kg');
+    await expect(page.getByTestId('planned-reps')).toHaveCount(0);
+    await expect(page.getByTestId('set-goal-weight')).toHaveText('Doel 60 kg');
     await expect(page.getByTestId('set-goal')).toHaveText('Doel 8–12');
   });
 
   test('een vrije training toont geen verwachting', async ({ startWorkout, page }) => {
     await startWorkout.goto();
     await startWorkout.startFree();
-    await expect(page.getByTestId('planned-reps')).toHaveCount(0);
     await expect(page.getByTestId('set-goal')).toHaveCount(0);
+    await expect(page.getByTestId('set-goal-weight')).toHaveCount(0);
   });
 });
