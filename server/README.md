@@ -19,6 +19,12 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
   tested with Vitest in `test/sharePage.test.js` (`npm test`; `test/loadHookLib.js` loads a CommonJS
   hook lib the way the JSVM does). `og:image` is `<TRACKER_PUBLIC_URL>/pwa-512x512.png`
   (from `public/`, built into `/pb_public`). The route skips PocketBase's request log so tokens stay out of `_logs`.
+- `pb_hooks/shareMaintenance.pb.js`: upkeep of `shared_workouts` (rules pure in `pb_hooks/lib/shareRules.js`,
+  tests in `test/shareRules.test.js`): create checks (token shape, `expiresAt` now+1 h..now+90 d, payload
+  ≤ 64 KiB and `v: 1`, the workout must be a non-deleted one of the same user, max 50 active links per user;
+  400 with a Dutch message, superusers skip them), cascade (a workout tombstone or delete removes its links of
+  the same owner; errors are logged, never fail the sync) and the daily cron `shareCleanup` (03:17, removes
+  links expired more than a day ago; run by hand as superuser with `POST /api/crons/shareCleanup`).
 
 ## Configuration (environment)
 
@@ -66,6 +72,10 @@ docker run --rm -p 8080:8080 -v "$PWD/.pbdata:/data" \
 each stores the whole client document in a `data` JSON field plus `clientUpdatedAt`
 (last-write-wins), `deleted` (tombstone) and a `user` relation. API rules on every
 collection: `@request.auth.id != '' && user = @request.auth.id`.
+
+`shared_workouts` (public share links, `1764400000_add_shared_workouts.js`) is different: an `owner`
+relation, owner-only list/view/create/delete, no update (superusers only), and no public rule (the page
+`/s/{token}` reads it in a hook). Contract: `../docs/shared-workout-format.md`, section 3.
 
 ## Changing the schema later
 
