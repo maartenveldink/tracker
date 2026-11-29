@@ -13,11 +13,12 @@ interface ValueColumnProps {
   invalid: boolean;
   /** Small line under the label ("Doel 8–12"); `reserve` keeps the other column aligned. */
   hint?: string | null;
+  hintTestId?: string;
   reserve?: boolean;
 }
 
 /** One column of the set card: label, big typeable value, − and + below. */
-function ValueColumn({ label, testId, inputMode, value, onChange, onStep, minusLabel, plusLabel, invalid, hint, reserve }: ValueColumnProps) {
+function ValueColumn({ label, testId, inputMode, value, onChange, onStep, minusLabel, plusLabel, invalid, hint, hintTestId = 'set-goal', reserve }: ValueColumnProps) {
   const btn =
     'flex h-[52px] min-w-touch max-w-[66px] flex-1 items-center justify-center rounded-button bg-line text-text transition-colors hover:bg-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
@@ -26,7 +27,7 @@ function ValueColumn({ label, testId, inputMode, value, onChange, onStep, minusL
         {label}
       </label>
       {hint ? (
-        <span data-testid="set-goal" className="text-caption font-semibold text-accent-2">
+        <span data-testid={hintTestId} className="text-caption font-semibold text-accent-2">
           {hint}
         </span>
       ) : reserve ? (
@@ -75,6 +76,8 @@ interface LiveSetCardProps {
   inputError: 'weight' | 'reps' | null;
   /** Planned rep target of the opened set ("Doel 8–12"); null/absent = nothing shown. */
   goalText?: string | null;
+  /** Planned weight of the opened set ("Doel 60 kg"); empty but reserved when only reps are planned. */
+  goalWeightText?: string | null;
 }
 
 /**
@@ -91,6 +94,7 @@ export function LiveSetCard({
   stepLabel,
   inputError,
   goalText,
+  goalWeightText,
 }: LiveSetCardProps) {
   return (
     <div className="mt-1.5 rounded-[24px] border border-line bg-surface px-4 pb-4 pt-[18px]">
@@ -105,6 +109,8 @@ export function LiveSetCard({
           minusLabel={`Gewicht ${stepLabel} kg minder`}
           plusLabel={`Gewicht ${stepLabel} kg meer`}
           invalid={inputError === 'weight'}
+          hint={goalWeightText}
+          hintTestId="set-goal-weight"
           reserve={!!goalText}
         />
         <div className="bg-line" aria-hidden="true" />

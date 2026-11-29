@@ -132,7 +132,7 @@ text); fixed bottom row with the rest ring (`rest-timer` while running, `rest-ri
 not reachable, DESIGN §12 defaults): "Set verwijderen" is a muted text button under the card, only on the opened last,
 not yet logged set; an opened logged set also offers "Set terugzetten" (undo completion). Skip/add exercises only via
 the overview sheet. Notes, per-exercise rest and "Oefening verwijderen" stay as text buttons under the Gedaan list.
-**Verwachting uit het schema** (`lib/plannedReps.ts`, pure + tests): chip `planned-reps` "Schema: 3 × 8–12 · 60 kg" naast "Vorige keer" (sets met `plannedReps`, unilateraal telt logisch, bij een superset-paar de getoonde oefening; verschillende ranges = de eerste geplande set; met `appendSet` toegevoegde sets kopiëren het plan en tellen mee) en `set-goal` "Doel 8–12" in de set-kaart voor de geopende set; zonder plan (vrije training) niets.
+**Verwachting uit het schema** (`lib/plannedReps.ts`, pure + tests): alleen in de set-kaart voor de geopende set (geen chip bovenin): `set-goal` "Doel 8–12" onder Herhalingen (`plannedReps`/`plannedRepsMax`) en `set-goal-weight` "Doel 60 kg" onder Gewicht (`plannedWeight`; niet bij 0/afwezig = bodyweight, dan blijft de regel leeg maar gereserveerd zodat de kolommen uitgelijnd blijven); zonder plan (vrije training) geen van beide.
 Supersets of two follow E2 (see "Training E2" below); larger groups keep the B1 view per member with the pill (B2 rejected).
 
 **Rust-balk** (`TrainingE1.dc.html`, DESIGN §4/§6/§12 q17; `LiveRestBar`, pure rules in `lib/restBar.ts`): a tap on
