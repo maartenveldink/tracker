@@ -227,6 +227,10 @@ export async function deleteWorkout(id: string): Promise<void> {
     await db.workouts.delete(id);
     return;
   }
+  // Best effort, before the tombstone: its share links go right away (the
+  // server also cascades once the tombstone syncs). Never throws.
+  const { deleteShareLinksForWorkout } = await import('@/lib/shareLink');
+  await deleteShareLinksForWorkout(id);
   await db.transaction('rw', db.workouts, async () => {
     if (await db.workouts.get(id)) await db.workouts.put(workoutTombstone({ id }));
   });

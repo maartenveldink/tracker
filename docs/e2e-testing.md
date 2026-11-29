@@ -34,6 +34,7 @@ e2e/
     SchemasPage.ts    SchemaEditorPage.ts   SchemaDetailPage.ts
     StartWorkoutPage.ts  WorkoutPage.ts
     DashboardPage.ts  ProgressPage.ts       SettingsPage.ts
+    WorkoutSummaryPage.ts  # summary + "Training delen" sheet
   tests/              # specs (*.spec.ts)
     smoke.spec.ts        superset.spec.ts   superset-advanced.spec.ts
     exercises.spec.ts    exercise-advanced.spec.ts
@@ -46,6 +47,7 @@ e2e/
     import-data.spec.ts            deleted-exercise.spec.ts
     deload.spec.ts                 calendar.spec.ts        exercise-goal.spec.ts
     habits.spec.ts                 suggest-workout.spec.ts error-boundary.spec.ts
+    share-summary.spec.ts  # "Training delen" without a backend
     a11y.spec.ts  # touch targets + wide-screen column (DESIGN §11)
   tsconfig.json       # type-checking config for the e2e sources
 ```
@@ -77,6 +79,11 @@ The suite exercises the main user flows across the app:
   control, adding an exercise, and the swap-for-similar sheet (also on the schema editor card).
 - **Progression** — the summary's "Vooruitgang" flag vs an all-time PR, and the
   Progress "Progressie" tab listing an exercise's % 1RM change.
+- **Training delen** (`share-summary.spec.ts`) — CI has no backend, so it checks what works
+  without a server: in the summary's share sheet "Deellink maken" is disabled with an
+  explanation (`share-link-unavailable`), "Als tekst delen" still copies the text, and there is
+  no image option any more. Creating/revoking a real link needs PocketBase and is checked by
+  hand after deploy.
 - **Progress & history** — records board, workout history + delete, body-weight
   logging.
 - **Dashboard** — quick weigh-in, resume active workout, streak, deload card.
@@ -151,6 +158,8 @@ are semantic and style-independent.
 | `rest-timer`      | the running rest ring (`role="timer"`, only while resting; idle it is `rest-ring-idle`) | asserting rest starts (only) after a round |
 | `rest-bar`        | the rust-balk (−/time/+, replaces ring + main button while open); `rest-bar-time` is the time inside | `workout.restBar`, `openRestBar()`, `adjustRest()`, `closeRestBar()`, `restBarSeconds()` |
 | `rest-ended-announcement` | visually hidden `aria-live` region | announcing the end of the rest once |
+| `share-link-unavailable` | the explanation under the disabled "Deellink maken" in the share sheet (no server, not logged in, offline, nothing to share) | `summary.linkUnavailable` |
+| `share-link-created` / `share-link-row` / `share-link-status` | the new link (url, "Geldig tot", Kopieer/Deel), a row of "Actieve links voor deze training" (with "Intrekken"), the status line | only with a backend (not in CI) |
 | `celebration`     | the progress-celebration overlay     | asserting the burst plays on a better session |
 
 > The live workout shows one exercise at a time (`current-exercise`); the

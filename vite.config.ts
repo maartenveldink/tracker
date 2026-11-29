@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
+import { NAVIGATE_FALLBACK_DENYLIST } from './src/lib/swNavigation';
 
 export default defineConfig({
   // Allow overriding the base path for GitHub Pages deployments.
@@ -46,9 +47,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        // Never let the SW navigation fallback or precache intercept PocketBase
-        // API calls — they must always hit the network (or fail → offline sync).
-        navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
+        // Never let the SW navigation fallback intercept PocketBase API calls
+        // (network or offline sync), the admin UI or the public share page /s/<token>.
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
       },
     }),
   ],

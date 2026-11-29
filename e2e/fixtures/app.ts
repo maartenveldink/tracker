@@ -13,6 +13,7 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { ProgressPage, WorkoutHistoryPage } from '../pages/ProgressPage';
 import { HabitsPage } from '../pages/HabitsPage';
+import { WorkoutSummaryPage } from '../pages/WorkoutSummaryPage';
 
 /**
  * Custom fixtures that hand each test ready-made page objects. Because every
@@ -35,6 +36,7 @@ type AppFixtures = {
   progress: ProgressPage;
   history: WorkoutHistoryPage;
   habits: HabitsPage;
+  summary: WorkoutSummaryPage;
 };
 
 export const test = base.extend<AppFixtures>({
@@ -84,6 +86,9 @@ export const test = base.extend<AppFixtures>({
   },
   habits: async ({ page }, use) => {
     await use(new HabitsPage(page));
+  },
+  summary: async ({ page }, use) => {
+    await use(new WorkoutSummaryPage(page));
   },
 });
 
