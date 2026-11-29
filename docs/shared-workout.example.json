@@ -1,0 +1,86 @@
+{
+  "v": 1,
+  "title": "Beentraining - Dag A",
+  "date": "2026-11-27",
+  "durationMin": 62,
+  "headline": {
+    "celebrate": true,
+    "title": "Je bent vooruitgegaan",
+    "subline": "1 persoonlijk record · 2 van 4 oefeningen beter dan vorige keer"
+  },
+  "totals": { "sets": 16, "volumeKg": 10475, "exercises": 5 },
+  "highlights": {
+    "prs": [{ "exercise": "Squat", "oneRMKg": 101.3, "deltaKg": 4.3 }],
+    "improved": [
+      { "exercise": "Squat", "deltaKg": 5.6, "repsDelta": 3, "volumeDeltaKg": 175 },
+      { "exercise": "Bulgarian split squat", "deltaKg": 1.3, "repsDelta": 1, "volumeDeltaKg": 20 }
+    ]
+  },
+  "delta": { "volumeKg": 450 },
+  "streak": 6,
+  "weekCount": 2,
+  "exercises": [
+    {
+      "name": "Squat",
+      "status": "improved",
+      "pr": true,
+      "avg1RMKg": 100.6,
+      "avg1RMDeltaKg": 5.6,
+      "sets": [
+        { "n": 1, "weight": 80, "reps": 8 },
+        { "n": 2, "weight": 80, "reps": 8 },
+        { "n": 3, "weight": 82.5, "reps": 6 }
+      ]
+    },
+    {
+      "name": "Leg press",
+      "status": "new",
+      "sets": [
+        { "n": 1, "weight": 140, "reps": 10 },
+        { "n": 2, "weight": 140, "reps": 10 },
+        { "n": 3, "weight": 140, "reps": 9 }
+      ]
+    },
+    {
+      "name": "Leg curl",
+      "superset": "A",
+      "status": "same",
+      "avg1RMKg": 55.1,
+      "avg1RMDeltaKg": 0,
+      "sets": [
+        { "n": 1, "weight": 40, "reps": 12 },
+        { "n": 2, "weight": 40, "reps": 12 },
+        { "n": 3, "weight": 40, "reps": 10 }
+      ]
+    },
+    {
+      "name": "Calf raise",
+      "superset": "A",
+      "status": "worse",
+      "avg1RMKg": 88,
+      "avg1RMDeltaKg": -1.1,
+      "sets": [
+        { "n": 1, "weight": 60, "reps": 15 },
+        { "n": 2, "weight": 60, "reps": 15 },
+        { "n": 3, "weight": 60, "reps": 12 }
+      ]
+    },
+    {
+      "name": "Bulgarian split squat",
+      "status": "improved",
+      "avg1RMKg": 26.3,
+      "avg1RMDeltaKg": 1.3,
+      "sets": [
+        { "n": 1, "side": "left", "weight": 20, "reps": 10 },
+        { "n": 1, "side": "right", "weight": 20, "reps": 10 },
+        { "n": 2, "side": "left", "weight": 20, "reps": 9 },
+        { "n": 2, "side": "right", "weight": 20, "reps": 9 }
+      ]
+    }
+  ],
+  "muscleVolume": [
+    { "name": "Quadriceps", "volumeKg": 6595 },
+    { "name": "Hamstrings", "volumeKg": 1360 },
+    { "name": "Kuiten", "volumeKg": 2520 }
+  ]
+}
