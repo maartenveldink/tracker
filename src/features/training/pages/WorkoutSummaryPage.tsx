@@ -18,21 +18,15 @@ import { useSettingsState } from '../../../hooks/useSettings';
 import { MuscleVolumeBars } from '../components/MuscleVolumeBars';
 import { CelebrationEffects, prefersReducedMotion } from '../components/CelebrationEffects';
 import { momentSubline } from '../components/ExerciseMoment';
-import { getMuscleGroupById } from '../db/muscles';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet';
+import { WorkoutShareSheet } from '../components/WorkoutShareSheet';
+import { buildSharedWorkoutPayload } from '../../../lib/sharedWorkout';
 import { PageHeader } from '../../../components/PageHeader';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatTile } from '@/components/ui/stat-tile';
-import { X, ArrowRight, Share2, Image as ImageIcon, Trash2, FileText, TrendingUp, Trophy, Flame } from 'lucide-react';
-import { shareText, shareImage, svgToPngBlob } from '../../../lib/share';
+import { X, ArrowRight, Share2, Trash2, TrendingUp, Trophy, Flame } from 'lucide-react';
+import { shareText } from '../../../lib/share';
 
 function formatDate(date: Date): string {
   return date.toLocaleDateString('nl-NL', {
@@ -45,143 +39,6 @@ function formatDate(date: Date): string {
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function truncate(value: string, max: number): string {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
-
-/** Rows describing one exercise on the share card. */
-interface CardExerciseRow {
-  name: string;
-  sets: string;
-  isPR: boolean;
-}
-
-/** Builds a shareable summary card as a detached SVG element (dark theme). */
-function buildSummarySvg(data: {
-  title: string;
-  date: string;
-  duration: string;
-  sets: number;
-  volume: number;
-  streak: number | null;
-  exercises: CardExerciseRow[];
-  muscles: Array<{ name: string; volume: number }>;
-}): SVGSVGElement {
-  const width = 640;
-  const pad = 40;
-  const bg = '#0f172a';
-  const card = '#1e293b';
-  const track = '#334155';
-  const text = '#f1f5f9';
-  const muted = '#94a3b8';
-  const accent = '#38bdf8';
-  const amber = '#fbbf24';
-
-  const parts: string[] = [];
-  let y = pad + 10;
-
-  // Header
-  parts.push(
-    `<text x="${pad}" y="${y}" fill="${text}" font-size="30" font-weight="700" font-family="system-ui, sans-serif">${escapeXml(truncate(data.title, 34))}</text>`,
-  );
-  y += 30;
-  parts.push(
-    `<text x="${pad}" y="${y}" fill="${muted}" font-size="17" font-family="system-ui, sans-serif">${escapeXml(data.date)}</text>`,
-  );
-  y += 34;
-
-  if (data.streak && data.streak >= 2) {
-    parts.push(
-      `<text x="${pad}" y="${y}" fill="${amber}" font-size="16" font-weight="600" font-family="system-ui, sans-serif">${escapeXml(`\u{1F525} ${data.streak} weken op rij`)}</text>`,
-    );
-    y += 28;
-  }
-
-  // Stat boxes
-  const boxTop = y;
-  const boxH = 78;
-  const gap = 16;
-  const boxW = (width - pad * 2 - gap * 2) / 3;
-  const stats: Array<[string, string]> = [
-    [data.duration, 'Duur'],
-    [String(data.sets), 'Sets'],
-    [data.volume > 0 ? String(Math.round(data.volume)) : '-', 'Volume (kg)'],
-  ];
-  stats.forEach(([value, label], i) => {
-    const bx = pad + i * (boxW + gap);
-    parts.push(
-      `<rect x="${bx}" y="${boxTop}" width="${boxW}" height="${boxH}" rx="12" fill="${card}"/>`,
-      `<text x="${bx + boxW / 2}" y="${boxTop + 36}" fill="${text}" font-size="24" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">${escapeXml(truncate(value, 10))}</text>`,
-      `<text x="${bx + boxW / 2}" y="${boxTop + 60}" fill="${muted}" font-size="14" text-anchor="middle" font-family="system-ui, sans-serif">${escapeXml(label)}</text>`,
-    );
-  });
-  y = boxTop + boxH + 40;
-
-  // Exercises
-  parts.push(
-    `<text x="${pad}" y="${y}" fill="${muted}" font-size="14" font-weight="600" letter-spacing="1" font-family="system-ui, sans-serif">OEFENINGEN</text>`,
-  );
-  y += 30;
-
-  for (const ex of data.exercises) {
-    parts.push(
-      `<text x="${pad}" y="${y}" fill="${text}" font-size="18" font-weight="600" font-family="system-ui, sans-serif">${escapeXml(truncate(ex.name, 40))}${ex.isPR ? ` <tspan fill="${amber}" font-size="14" font-weight="700">PR</tspan>` : ''}</text>`,
-    );
-    y += 24;
-    parts.push(
-      `<text x="${pad}" y="${y}" fill="${muted}" font-size="15" font-family="system-ui, sans-serif">${escapeXml(truncate(ex.sets, 58))}</text>`,
-    );
-    y += 32;
-  }
-
-  // Volume per muscle group
-  if (data.muscles.length > 0) {
-    y += 12;
-    parts.push(
-      `<text x="${pad}" y="${y}" fill="${muted}" font-size="14" font-weight="600" letter-spacing="1" font-family="system-ui, sans-serif">VOLUME PER SPIERGROEP</text>`,
-    );
-    y += 26;
-    const barW = width - pad * 2;
-    const maxVol = Math.max(...data.muscles.map(m => m.volume), 1);
-    for (const m of data.muscles) {
-      parts.push(
-        `<text x="${pad}" y="${y}" fill="${text}" font-size="15" font-family="system-ui, sans-serif">${escapeXml(truncate(m.name, 36))}</text>`,
-        `<text x="${width - pad}" y="${y}" fill="${muted}" font-size="14" text-anchor="end" font-family="system-ui, sans-serif">${Math.round(m.volume)} kg</text>`,
-      );
-      const trackY = y + 8;
-      const fillW = Math.max(6, (m.volume / maxVol) * barW);
-      parts.push(
-        `<rect x="${pad}" y="${trackY}" width="${barW}" height="8" rx="4" fill="${track}"/>`,
-        `<rect x="${pad}" y="${trackY}" width="${fillW}" height="8" rx="4" fill="${accent}"/>`,
-      );
-      y = trackY + 8 + 24;
-    }
-  }
-
-  y += 8;
-  parts.push(
-    `<text x="${pad}" y="${y}" fill="${accent}" font-size="14" font-weight="600" font-family="system-ui, sans-serif">Tracker</text>`,
-  );
-  const height = y + pad - 20;
-
-  const markup =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `<rect width="${width}" height="${height}" fill="${bg}"/>` +
-    parts.join('') +
-    `</svg>`;
-
-  const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-  return doc.documentElement as unknown as SVGSVGElement;
 }
 
 /** "82,5" (one decimal at most, Dutch comma). */
@@ -300,6 +157,23 @@ export function WorkoutSummaryPage() {
     [completedWorkouts, workout],
   );
   const streak = useMemo(() => calculateStreak(upToThis), [upToThis]);
+  const sessionsThisWeek = useMemo(() => {
+    if (!workout || getISOWeek(workout.startedAt) !== getISOWeek(new Date())) return 0;
+    return statsForWeek(upToThis, workout.startedAt).sessions;
+  }, [workout, upToThis]);
+
+  // The public share-link payload (contract docs/shared-workout-format.md), from the same values as this page.
+  const sharePayload = useMemo(() => {
+    if (!workout || !summary) return { ok: false as const, error: 'Laden…' };
+    try {
+      return {
+        ok: true as const,
+        value: buildSharedWorkoutPayload({ workout, summary, nameOf, streak, weekCount: sessionsThisWeek, muscleVolume }),
+      };
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : 'Deze training kan niet als link worden gedeeld.' };
+    }
+  }, [workout, summary, nameOf, streak, sessionsThisWeek, muscleVolume]);
 
   // Arrival celebration: the same fireworks + vibration as the live "Oefening
   // klaar" moment, once, right after finishing (router flag `justFinished`, set
@@ -338,8 +212,6 @@ export function WorkoutSummaryPage() {
   const highlights = summary.exercises
     .filter(e => e.isPR || e.improved)
     .sort((a, b) => Number(b.isPR) - Number(a.isPR) || a.index - b.index);
-  const inCurrentWeek = getISOWeek(workout.startedAt) === getISOWeek(new Date());
-  const sessionsThisWeek = inCurrentWeek ? statsForWeek(upToThis, workout.startedAt).sessions : 0;
   const title = `${workout.schemaName ?? 'Vrije training'}${workout.schemaDayName ? ` - ${workout.schemaDayName}` : ''}`;
 
   async function shareSummary() {
@@ -359,39 +231,11 @@ export function WorkoutSummaryPage() {
     await shareText(lines.join('\n'), title);
   }
 
-  async function shareSummaryImage() {
-    if (!workout) return;
-    const exercises: CardExerciseRow[] = [];
-    for (const we of workout.exercises) {
-      const done = we.sets.filter(s => s.completed);
-      if (done.length === 0) continue;
-      exercises.push({
-        name: nameOf(we.exerciseId),
-        sets: done.map(s => `${s.weight ?? 0}×${s.actualReps ?? 0}`).join(', '),
-        isPR: prIds.has(we.exerciseId),
-      });
-    }
-    const muscles = Array.from(muscleVolume.entries())
-      .map(([id, vol]) => ({ name: getMuscleGroupById(id)?.name ?? id, volume: vol }))
-      .sort((a, b) => b.volume - a.volume);
-    const svg = buildSummarySvg({
-      title,
-      date: formatDate(workout.startedAt),
-      duration: formatDurationLong(duration),
-      sets: totalSetsCompleted,
-      volume: totalVolume,
-      streak,
-      exercises,
-      muscles,
-    });
-    const blob = await svgToPngBlob(svg, { scale: 2, background: '#0f172a' });
-    await shareImage(blob, 'training.png', title);
-  }
-
   async function handleDelete() {
     if (workoutId === undefined) return;
-    await deleteWorkout(workoutId);
+    // Close first: the best-effort share-link cleanup can take a moment online.
     setShowDelete(false);
+    await deleteWorkout(workoutId);
     navigate(closeTo);
   }
 
@@ -570,32 +414,15 @@ export function WorkoutSummaryPage() {
         </Button>
       </div>
 
-      <Sheet open={showShare} onOpenChange={setShowShare}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>Training delen</SheetTitle>
-            <SheetDescription>Kies hoe je deze samenvatting wilt delen.</SheetDescription>
-          </SheetHeader>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Button
-              variant="outline"
-              className="h-20 flex-col gap-2"
-              onClick={() => { setShowShare(false); shareSummary(); }}
-            >
-              <FileText className="h-6 w-6" />
-              Tekst
-            </Button>
-            <Button
-              variant="outline"
-              className="h-20 flex-col gap-2"
-              onClick={() => { setShowShare(false); shareSummaryImage(); }}
-            >
-              <ImageIcon className="h-6 w-6" />
-              Afbeelding
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {workoutId !== undefined && (
+        <WorkoutShareSheet
+          open={showShare}
+          onOpenChange={setShowShare}
+          workoutId={workoutId}
+          payload={sharePayload}
+          onShareText={() => void shareSummary()}
+        />
+      )}
 
       <ConfirmDialog
         open={showDelete}
