@@ -30,6 +30,11 @@ export class DashboardPage {
     return this.page.getByText('weken streak').locator('xpath=preceding-sibling::p[1]');
   }
 
+  /** The average under the streak tile, e.g. "gem. 3,2×/week" (all schemas, last 8 weeks). */
+  get streakAverage(): Locator {
+    return this.page.getByText(/^gem\. [\d,]+×\/week$/);
+  }
+
   get resumeButton(): Locator {
     return this.page.getByRole('button', { name: 'Hervat' });
   }

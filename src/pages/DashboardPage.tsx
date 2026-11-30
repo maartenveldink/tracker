@@ -7,7 +7,8 @@ import { useActiveWorkout, startWorkout } from '../features/training/hooks/useWo
 import { useExerciseLookup } from '../features/training/hooks/useExercises';
 import { useSchemasQuery, getAllSchemaExercises } from '../features/training/hooks/useSchemas';
 import { useBodyWeights, addBodyWeight } from '../features/training/hooks/useBodyWeight';
-import { calculateStreak, statsForWeek, recentPRs } from '../features/training/lib/metrics';
+import { statsForWeek, recentPRs } from '../features/training/lib/metrics';
+import { formatAvgPerWeek, trainingConsistency } from '../features/training/lib/consistency';
 import {
   daysAgo,
   isEmptyHome,
@@ -65,7 +66,7 @@ export function DashboardPage() {
 
   const now = useMemo(() => new Date(), []);
   const empty = isEmptyHome(workouts);
-  const streak = useMemo(() => calculateStreak(workouts), [workouts]);
+  const consistency = useMemo(() => trainingConsistency(workouts, new Date()), [workouts]);
   const week = useMemo(() => statsForWeek(workouts), [workouts]);
   const delta = useMemo(() => volumeDeltaPct(workouts), [workouts]);
   const dots = useMemo(() => weekDots(workouts), [workouts]);
@@ -249,8 +250,17 @@ export function DashboardPage() {
               value={
                 <span className="flex items-center gap-1.5">
                   <Flame className="h-5 w-5 text-accent" aria-hidden="true" />
-                  {streak}
+                  {consistency.streakWeeks}
                 </span>
+              }
+              delta={
+                consistency.avgPerWeek > 0 ? (
+                  <span
+                    title={`Gemiddeld ${formatAvgPerWeek(consistency.avgPerWeek)} trainingen per week over de laatste ${consistency.windowWeeks === 1 ? 'week' : `${consistency.windowWeeks} weken`}`}
+                  >
+                    gem. {formatAvgPerWeek(consistency.avgPerWeek)}×/week
+                  </span>
+                ) : undefined
               }
             />
             <StatTile

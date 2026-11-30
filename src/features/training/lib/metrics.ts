@@ -15,31 +15,6 @@ export function getISOWeek(date: Date): string {
   return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
-/**
- * Training streak: number of consecutive ISO weeks (up to now) with at least one
- * workout. A missing current week is tolerated as long as last week has one.
- */
-export function calculateStreak(completedWorkouts: Workout[]): number {
-  if (completedWorkouts.length === 0) return 0;
-
-  const weeksWithWorkouts = new Set<string>();
-  for (const w of completedWorkouts) {
-    weeksWithWorkouts.add(getISOWeek(w.startedAt));
-  }
-
-  // Walk back week by week from now using real dates, so year boundaries and
-  // 53-week years need no special casing. A missing current week is tolerated.
-  const cursor = new Date();
-  if (!weeksWithWorkouts.has(getISOWeek(cursor))) cursor.setDate(cursor.getDate() - 7);
-
-  let streak = 0;
-  while (weeksWithWorkouts.has(getISOWeek(cursor))) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 7);
-  }
-  return streak;
-}
-
 // --- Volume ---
 
 /** Total training volume (kg = weight × reps over completed sets) of one workout. */

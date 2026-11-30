@@ -31,7 +31,7 @@ naar een server-gerenderde HTML-pagina (PocketBase-hook) met de samenvatting van
 ## 2. Payload `SharedWorkoutPayload` (versie 1)
 
 De payload wordt **client-side** gebouwd uit wat de samenvatting al afleidt
-(`summarizeWorkout`, `summaryHeadline`, `calculateStreak`, `statsForWeek`, `volumePerMuscleGroup`;
+(`summarizeWorkout`, `summaryHeadline`, `trainingConsistency`, `statsForWeek`, `volumePerMuscleGroup`;
 geen nieuwe berekeningen) en opgeslagen als JSON in `shared_workouts.payload`. De server **leest**
 hem alleen (en valideert de basis, zie 2.4); hij berekent niets.
 
@@ -116,8 +116,25 @@ export interface SharedWorkoutPayload {
   };
   /** Volume t.o.v. vorige sessie van dezelfde schema(dag); afwezig zonder vorige (`volumeDelta === null`). */
   delta?: { volumeKg: number };
-  /** Weken op rij getraind; alleen meesturen als >= 2 (zoals de samenvatting). */
+  /**
+   * Verouderd (links van vóór `consistency`): weken op rij getraind, >= 2. Wordt niet meer
+   * geschreven; de validator en de pagina accepteren het nog zodat oude links blijven renderen.
+   * Staat `consistency` er ook, dan wint `consistency`.
+   */
   streak?: number;
+  /**
+   * Hoe consistent de eigenaar traint, zoals het was op het moment van deze training, over
+   * **alle** voltooide trainingen (elk schema + vrije trainingen). Additief (v blijft 1);
+   * afwezig zonder trainingen.
+   */
+  consistency?: {
+    /** Opeenvolgende ISO-weken met >= 1 training, terug vanaf de week van de training. */
+    streakWeeks: number;
+    /** Trainingen per week over de laatste `windowWeeks` weken t/m de training, 1 decimaal. */
+    avgPerWeek: number;
+    /** 8 (laatste 56 dagen), of minder bij een kortere geschiedenis (hele weken sinds de eerste training, >= 1). */
+    windowWeeks: number;
+  };
   /** "Nde training deze week"; alleen meesturen als > 0 én de training in de huidige ISO-week valt. */
   weekCount?: number;
   /** In trainingsvolgorde; alleen oefeningen met >= 1 voltooide set. 1..60. */
@@ -156,7 +173,8 @@ rust-/plan-/doelgegevens (`plannedReps`, `restSeconds`), geschiedenis van eerder
 | `highlights.prs` | `ExerciseResult.isPR && previousBest1RM !== null`: `{best1RM, best1RM - previousBest1RM}` |
 | `highlights.improved` | `ExerciseResult.improved`: `comparison.todayAvg - previousAvg`, `repsDelta` (alleen > 0), `volumeDelta` |
 | `delta.volumeKg` | `summary.volumeDelta` (al afgerond; weglaten bij `null`) |
-| `streak` | `calculateStreak(upToThis)` (alleen >= 2) |
+| `consistency` | `trainingConsistency(history, workout.startedAt)` (`features/training/lib/consistency.ts`); weglaten als `avgPerWeek === 0` |
+| `streak` | verouderd, niet meer geschreven |
 | `weekCount` | `statsForWeek(upToThis, startedAt).sessions` (alleen als de training in de huidige week valt en > 0) |
 | exercise `status` | `comparison === null` → `new`; `improved` → `improved`; `todayAvg === previousAvg` → `same`; anders `worse` (dezelfde strikte regel als `ComparisonLine`) |
 | exercise `pr` | `ExerciseResult.isPR` |
@@ -199,7 +217,8 @@ rijen (geen lege plaatshouders). Groepen van 3+ vallen onder hetzelfde schema (a
 | `durationMin` | geheel 0..1440 |
 | `totals.sets`, `totals.exercises` | geheel 0..6000 resp. 0..60 |
 | `totals.volumeKg`, `muscleVolume[].volumeKg`, `delta.volumeKg`, `volumeDeltaKg` | geheel, `abs <= 10 000 000` (`volumeKg >= 0`) |
-| `streak` | geheel 2..1000; `weekCount` geheel 1..50 |
+| `streak` (verouderd) | geheel 2..1000; `weekCount` geheel 1..50 |
+| `consistency` | object met precies `streakWeeks` (geheel 0..1000), `avgPerWeek` (0,1..100, max 1 decimaal), `windowWeeks` (geheel 1..8) |
 | `exercises` | array 1..60 |
 | `exercises[].sets` | array 1..100 |
 | `sets[].n` | geheel 1..1000; `side` ∈ `left`,`right` of afwezig; `weight` 0..1000 (max 1 decimaal); `reps` geheel 0..1000 |
@@ -338,7 +357,9 @@ Het `<title>`-element en alle meta-`content`-attributen worden attribuut-geësca
 
 ### 4.2 Paginainhoud (200)
 
-Volgorde: hero (`title`, datum in `nl-NL` lang, `headline`), totalen (duur, sets, volume, `delta`, `streak`, `weekCount`),
+Volgorde: hero (`title`, datum in `nl-NL` lang, `headline`), totalen (duur, sets, volume, `delta`, consistentie, `weekCount`; de consistentieregel is gelijk aan de app-samenvatting:
+`12 weken op rij · gem. 3,2× per week (laatste 8 weken) · 2e training deze week`, enkelvoud `1 week op rij` / `(laatste week)`,
+streak 0 weggelaten; een oude link met alleen `streak` toont `6 weken op rij getraind`),
 hoogtepunten (`highlights`), oefeningen (kaarten met naam, "PR"-badge, sets, vergelijkingsregel uit `status` + `avg1RMDeltaKg`
 (`Gem. 1RM 100,6 kg, hoger dan vorige keer`; `new` = "Nog geen vorige sessie om mee te vergelijken."),
 supersetblokken en links/rechts-regels zoals in 2.3), spiergroep-volume (staafjes met inline CSS), voettekst "Gemaakt met Tracker · verloopt op `<datum>`"
