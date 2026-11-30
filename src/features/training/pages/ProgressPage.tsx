@@ -35,6 +35,7 @@ import { BodyWeightSection } from '../components/BodyWeightSection';
 import { RecordsBoard } from '../components/RecordsBoard';
 import { ConsistencyHeatmap } from '../components/ConsistencyHeatmap';
 import { TrainingCalendar } from '../components/TrainingCalendar';
+import { WeeklyAverageChart } from '../components/WeeklyAverageChart';
 import { VolumeTrendChart } from '../components/VolumeTrendChart';
 import { ExerciseDetail, shareChartSvg } from '../components/ExerciseDetail';
 import { recentTrainingStats } from '../lib/progressInsights';
@@ -408,6 +409,7 @@ export function ProgressPage() {
           <SectionHeading>Consistentie</SectionHeading>
           <ConsistencyHeatmap />
           <TrainingCalendar />
+          <WeeklyAverageChart />
           <SectionHeading>Volume</SectionHeading>
           <VolumeTrendChart />
           <SectionHeading>Records</SectionHeading>

@@ -53,6 +53,22 @@ export class ProgressPage {
     await this.page.getByRole('button', { name: 'Volgende maand' }).click();
   }
 
+  // --- Weekgemiddelde chart (Overzicht tab) ---
+
+  get weeklyAverageChart() {
+    return this.page.getByTestId('weekly-average-chart');
+  }
+
+  /** Period chip of the weekly average chart: '3 mnd' | '6 mnd' | '12 mnd'. */
+  weeklyAveragePeriod(label: string) {
+    return this.page.getByRole('group', { name: 'Periode weekgemiddelde' }).getByRole('button', { name: label, exact: true });
+  }
+
+  /** Screen-reader summary list, one item per month. */
+  get weeklyAverageSummary() {
+    return this.page.getByTestId('weekly-average-summary').getByRole('listitem');
+  }
+
   async calendarToday(): Promise<void> {
     await this.page.getByRole('button', { name: 'Vandaag', exact: true }).click();
   }
