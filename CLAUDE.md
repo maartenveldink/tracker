@@ -241,7 +241,7 @@ prod-cli deploy --name tracker --domain app.maartenveldink.nl
 Altijd dezelfde naam (een andere naam is een nieuwe app). Env/secrets zet een mens op de
 beheerpagina: `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` (optioneel `TRACKER_ALLOW_SIGNUP=true`).
 **`/data` is het enige persistente pad op de server en bevat de database; het wordt alleen gekoppeld als de repo `data/.gitkeep` bevat (niet verwijderen)**, anders wist elke deploy de database; zie
-`server/README.md`. Er is geen automatische back-up (JSON-export in de app + lokale kopieën).
+`server/README.md`. Dagelijkse server-back-up: `server/pb_hooks/backup.pb.js` (cron 03:23 UTC, `$app.createBackup` naar `/data/backups`, laatste 14 `tracker_backup_*.zip` blijven; regels in `lib/backupRules.js`; mislukt = alleen loggen). Instellingen > Gegevens toont "Laatste server-back-up" via `GET /api/tracker/backup-status` (ingelogd, alleen tijdstip; `lib/serverBackup.ts`). Back-ups staan op dezelfde schijf als de database: kopieer ze af en toe weg. Restore-stappen: `server/README.md`. Reserve: JSON-export in de app + lokale kopieën.
 Plan en requirements: `docs/plan.server-persistence.md`, `docs/requirements.server-persistence.md`.
 Migraties in `server/pb_migrations/` draaien bij de eerstvolgende start op de **live** database: houd ze
 additief en idempotent. De image-build op de productieserver faalde twee keer met `no space left on device`
