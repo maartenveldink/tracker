@@ -8,6 +8,8 @@ Fixtures (gebruik ze in tests): [`shared-workout.example.json`](shared-workout.e
 (volledig: PR, superset-ronde, unilateraal, "nieuw", "gelijk", "slechter") en
 [`shared-workout.minimal.json`](shared-workout.minimal.json) (alleen verplichte velden).
 
+Beveiliging en privacy (review, end-to-end-controle, aanbevolen rate limit): [`review.share-link.md`](review.share-link.md).
+
 ## 1. Overzicht en besluiten
 
 "Training delen" maakt een **publieke deellink** `https://tracker.app.maartenveldink.nl/s/<token>`
@@ -205,7 +207,7 @@ rijen (geen lege plaatshouders). Groepen van 3+ vallen onder hetzelfde schema (a
 | `avg1RMKg`, `oneRMKg`, `deltaKg`, `avg1RMDeltaKg` | eindig getal, `abs <= 10 000`, max 1 decimaal |
 | `highlights.prs`, `highlights.improved` | arrays 0..60 |
 | `muscleVolume` | array 0..30 |
-| totaal | `JSON.stringify(payload)` ≤ **64 KiB** (65 536 bytes UTF-8) |
+| totaal | `JSON.stringify(payload)` ≤ **64 KiB** (65 536 bytes UTF-8), gemeten zoals PocketBase opslaat: `<` `>` `&` tellen als 6 bytes (`\u003c`), zie `payloadBytes` |
 
 **Bij overschrijding:**
 

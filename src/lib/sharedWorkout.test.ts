@@ -7,6 +7,7 @@ import { calculate1RM } from '../features/training/hooks/useProgress';
 import {
   buildSharedWorkoutPayload,
   cleanText,
+  payloadBytes,
   isSharedWorkoutPayload,
   SharedWorkoutEmptyError,
   SharedWorkoutTooLargeError,
@@ -320,6 +321,26 @@ describe('buildSharedWorkoutPayload', () => {
       }),
     ).toThrow(SharedWorkoutTooLargeError);
     expect(SHARED_WORKOUT_MAX_BYTES).toBe(65536);
+  });
+
+  it('measures the size PocketBase stores: < > & count as \\u003c (6 bytes)', () => {
+    // Found in the SHARE-R end-to-end run: 63.5 KB by JSON.stringify, 87.5 KB as PocketBase
+    // stores it (Go escapes < > &), so the server refused it with a bare 400.
+    const many = Array.from({ length: 60 }, (_, i) =>
+      ex(`e${i}`, Array.from({ length: 26 }, (): Row => [100.5, 10])),
+    );
+    const w = workout(many);
+    const input: BuildInput = {
+      workout: w,
+      summary: summarizeWorkout(w, [w], 'epley'),
+      nameOf: () => '<'.repeat(80),
+      streak: 0,
+      weekCount: 0,
+      muscleVolume: new Map(),
+    };
+    expect(() => buildSharedWorkoutPayload(input)).toThrow(SharedWorkoutTooLargeError);
+    expect(payloadBytes({ a: '<&>' })).toBe(JSON.stringify({ a: '<&>' }).length + 15);
+    expect(payloadBytes({ a: 'é' })).toBe(JSON.stringify({ a: 'é' }).length + 1);
   });
 
   it('keeps a tiny improvement above zero in the highlights', () => {

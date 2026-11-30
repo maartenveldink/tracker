@@ -140,9 +140,16 @@ function localDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Bytes of `JSON.stringify(value)` in UTF-8. */
+/**
+ * Bytes of the payload as PocketBase stores it (the limit its JSON field and the
+ * create hook check): `JSON.stringify` in UTF-8, plus 5 bytes for every `<`, `>`
+ * and `&`, which Go's JSON encoder writes as `<` etc. (U+2028/U+2029 never
+ * reach this: `cleanText` turns them into spaces.)
+ */
 export function payloadBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value)).length;
+  const json = JSON.stringify(value);
+  const escaped = json.match(/[<>&]/g)?.length ?? 0;
+  return new TextEncoder().encode(json).length + 5 * escaped;
 }
 
 /**
