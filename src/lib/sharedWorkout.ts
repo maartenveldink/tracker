@@ -173,7 +173,8 @@ function sharedSets(sets: WorkoutSet[]): SharedSet[] {
   let logical = 0;
   sets.forEach((s, i) => {
     if (s.side === undefined) {
-      numbers.push(i + 1);
+      // Warm-ups never reach the list (not completed sets); numbers skip them.
+      numbers.push(sets.slice(0, i + 1).filter(x => !x.warmup).length);
     } else if (s.side === 'right' && sets[i - 1]?.side === 'left') {
       numbers.push(numbers[i - 1]!);
     } else {

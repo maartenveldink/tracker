@@ -4,6 +4,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export class WorkoutSummaryPage {
   constructor(private readonly page: Page) {}
 
+  /** The value of a stat tile ("Sets", "Volume (kg)", "Duur"). */
+  statValue(label: string): Locator {
+    return this.page.getByText(label, { exact: true }).locator('xpath=preceding-sibling::p[1]');
+  }
+
   get shareButton(): Locator {
     return this.page.getByRole('button', { name: 'Training delen' });
   }

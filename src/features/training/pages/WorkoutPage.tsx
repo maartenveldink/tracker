@@ -4,6 +4,7 @@ import {
   useWorkout,
   updateWorkoutSet,
   addWorkoutSet,
+  addWorkoutWarmup,
   removeWorkoutSet,
   removeWorkoutExercise,
   addWorkoutExercise,
@@ -87,6 +88,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { isCompletedSet, isWeightedSet } from '../lib/sets';
+import { canAddWarmup, DEFAULT_BAR_WEIGHT, warmupNumber, warmupSets, workingWeightOf } from '../lib/warmup';
 import { cn, formatDurationClock } from '@/lib/utils';
 import { Pause, Play, ListChecks, Minus, Plus, Link2 } from 'lucide-react';
 import type { Workout, WorkoutSet } from '../../../db/index';
@@ -485,6 +487,23 @@ export function WorkoutPage() {
   const weightStep = weightStepForExercise(currentExercise, settings.weightSteps);
   const stepLabel = formatDecimal(Math.round(resolveStep(weightStep).stepKg * 100) / 100);
 
+  // Warm-up suggestion: only for a compound exercise before any work, never unilateral/superset.
+  // The weight the work starts at: what is in the set card of a working set, else the first
+  // working set's own/planned weight, else the heaviest set of last time.
+  const typedWeight = openSet && !openSet.warmup ? parseDecimal(weightText) : null;
+  const warmupBase =
+    typedWeight != null && typedWeight > 0
+      ? typedWeight
+      : workingWeightOf(sets, prevLines.length > 0 ? Math.max(...prevLines.map(l => l.weight)) : null);
+  const warmupLines =
+    current && currentExercise?.movementType === 'compound' && canAddWarmup(sets, !!ssInfo?.inSuperset)
+      ? warmupSets(
+          warmupBase,
+          resolveStep(weightStep).stepKg,
+          currentExercise.equipment === 'plates' ? DEFAULT_BAR_WEIGHT : 0,
+        )
+      : [];
+
   // Effective rest time (E3-15): session override -> schema exercise -> per-exercise
   // default -> laterality default -> global.
   function resolvedRest(exerciseId: string): number {
@@ -587,8 +606,9 @@ export function WorkoutPage() {
       });
       // Carry the weight over to the next open set if it has none yet (its reps
       // follow from the last logged set, see openSetValues).
+      // Not after a warm-up: the lighter warm-up weight must not become the working weight.
       const nextOpen = nextOpenSetIndex(sets, setIdx);
-      if (nextOpen >= 0 && sets[nextOpen]?.weight === null) {
+      if (!sets[setIdx]?.warmup && nextOpen >= 0 && sets[nextOpen]?.weight === null) {
         await updateWorkoutSet(wid, cur, nextOpen, { weight });
       }
       closeOpenedSet();
@@ -675,6 +695,26 @@ export function WorkoutPage() {
     closeOpenedSet();
     // Removing the only open set finishes the exercise too.
     celebrateIfFinished(await removeWorkoutSet(wid, cur, sets.length - 1), true);
+  }
+
+  /** "Opwarmen toevoegen": warm-up sets in front of the working sets (fixed default, see `warmupSets`). */
+  async function handleAddWarmup() {
+    if (!current || busyRef.current || warmupLines.length === 0) return;
+    busyRef.current = true;
+    try {
+      await addWorkoutWarmup(wid, cur, warmupLines, warmupBase ?? undefined);
+      openSetAt(0);
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  /** "Opwarmset verwijderen": drop the opened warm-up that is not logged yet. */
+  async function handleRemoveWarmup() {
+    if (!current || !openSet?.warmup || openSet.completed) return;
+    const idx = openIdx;
+    closeOpenedSet();
+    await removeWorkoutSet(wid, cur, idx);
   }
 
   /** Undo the completion of the opened, logged set; it stays opened as an open set. */
@@ -987,6 +1027,11 @@ export function WorkoutPage() {
                 Set {logicalSetNumber(sets, openIdx)} {openSet.side === 'left' ? 'links' : 'rechts'}
               </p>
             )}
+            {openSet?.warmup && (
+              <p data-testid="warmup-label" className="mt-2 text-small font-semibold text-accent">
+                Opwarmen {warmupNumber(sets, openIdx)} · telt niet mee
+              </p>
+            )}
             {openSet && (
               <LiveSetCard
                 weightText={weightText}
@@ -997,8 +1042,8 @@ export function WorkoutPage() {
                 onStepReps={stepReps}
                 stepLabel={stepLabel}
                 inputError={inputError}
-                goalText={setGoalText(openSet)}
-                goalWeightText={setGoalWeightText(openSet)}
+                goalText={openSet.warmup ? null : setGoalText(openSet)}
+                goalWeightText={openSet.warmup ? null : setGoalWeightText(openSet)}
               />
             )}
             {inputError && (
@@ -1006,11 +1051,15 @@ export function WorkoutPage() {
                 {inputError === 'weight' ? WEIGHT_ERROR : REPS_ERROR}
               </p>
             )}
-            {openSet && (openSet.completed || canRemoveOpenSet(sets, openIdx)) && (
+            {openSet && (openSet.completed || openSet.warmup || canRemoveOpenSet(sets, openIdx)) && (
               <div className="flex justify-center">
                 {openSet.completed ? (
                   <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleUncomplete()}>
                     Set terugzetten
+                  </button>
+                ) : openSet.warmup ? (
+                  <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleRemoveWarmup()}>
+                    Opwarmset verwijderen
                   </button>
                 ) : (
                   <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleRemoveOpenSet()}>
@@ -1035,6 +1084,14 @@ export function WorkoutPage() {
               else openSetAt(i);
             }}
           />
+        )}
+
+        {current && warmupLines.length > 0 && (
+          <div className="flex justify-center">
+            <button type="button" className={cn(textBtn, 'text-accent')} onClick={() => void handleAddWarmup()}>
+              Opwarmen toevoegen
+            </button>
+          </div>
         )}
 
         {current && (

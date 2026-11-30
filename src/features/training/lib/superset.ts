@@ -151,7 +151,7 @@ export function setSupersetLink<T extends Groupable>(
 }
 
 interface LinkableExercise extends Groupable {
-  sets: { completed: boolean; skipped?: boolean }[];
+  sets: { completed: boolean; skipped?: boolean; warmup?: boolean }[];
 }
 
 /**
@@ -164,5 +164,5 @@ export function canLinkWithPrevious(items: LinkableExercise[], index: number): b
   if (index <= 0 || index >= items.length || isLinkedToPrevious(items, index)) return false;
   const infos = groupSupersets(items);
   const members = [...infos[index - 1]!.members, ...infos[index]!.members];
-  return members.every(m => items[m]!.sets.every(s => !s.completed && !s.skipped));
+  return members.every(m => items[m]!.sets.every(s => !s.completed && !s.skipped && !s.warmup));
 }
