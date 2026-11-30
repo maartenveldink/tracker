@@ -4,7 +4,8 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useWorkout } from '../hooks/useWorkout';
 import { useExerciseLookup } from '../hooks/useExercises';
 import { useCompletedWorkoutsQuery, deleteWorkout } from '../hooks/useProgress';
-import { calculateStreak, getISOWeek, statsForWeek, volumePerMuscleGroup } from '../lib/metrics';
+import { getISOWeek, statsForWeek, volumePerMuscleGroup } from '../lib/metrics';
+import { averageText, streakText, trainingConsistency } from '../lib/consistency';
 import { isCompletedSet } from '../lib/sets';
 import {
   hasSomethingToCelebrate,
@@ -151,12 +152,16 @@ export function WorkoutSummaryPage() {
     [workout, completedWorkouts, settings.oneRMFormula],
   );
 
-  // Streak and week count as they were at this workout (not counting later ones).
+  // Consistency and week count as they were at this workout (not counting later ones),
+  // over all trainings whatever the schema (lib/consistency.ts).
   const upToThis = useMemo(
     () => (workout ? completedWorkouts.filter(w => w.startedAt.getTime() <= workout.startedAt.getTime()) : []),
     [completedWorkouts, workout],
   );
-  const streak = useMemo(() => calculateStreak(upToThis), [upToThis]);
+  const consistency = useMemo(
+    () => (workout ? trainingConsistency(completedWorkouts, workout.startedAt) : null),
+    [completedWorkouts, workout],
+  );
   const sessionsThisWeek = useMemo(() => {
     if (!workout || getISOWeek(workout.startedAt) !== getISOWeek(new Date())) return 0;
     return statsForWeek(upToThis, workout.startedAt).sessions;
@@ -168,12 +173,12 @@ export function WorkoutSummaryPage() {
     try {
       return {
         ok: true as const,
-        value: buildSharedWorkoutPayload({ workout, summary, nameOf, streak, weekCount: sessionsThisWeek, muscleVolume }),
+        value: buildSharedWorkoutPayload({ workout, summary, nameOf, consistency, weekCount: sessionsThisWeek, muscleVolume }),
       };
     } catch (err) {
       return { ok: false as const, error: err instanceof Error ? err.message : 'Deze training kan niet als link worden gedeeld.' };
     }
-  }, [workout, summary, nameOf, streak, sessionsThisWeek, muscleVolume]);
+  }, [workout, summary, nameOf, consistency, sessionsThisWeek, muscleVolume]);
 
   // Arrival celebration: the same fireworks + vibration as the live "Oefening
   // klaar" moment, once, right after finishing (router flag `justFinished`, set
@@ -319,11 +324,13 @@ export function WorkoutSummaryPage() {
           </p>
         )}
 
-        {(streak >= 2 || sessionsThisWeek > 0) && (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text">
+        {consistency && consistency.avgPerWeek > 0 && (
+          <p data-testid="summary-consistency" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text">
             <Flame className="h-4 w-4 text-accent" aria-hidden="true" />
-            {streak >= 2 && <span>{streak} weken op rij getraind</span>}
-            {streak >= 2 && sessionsThisWeek > 0 && <span aria-hidden="true" className="text-muted">·</span>}
+            {consistency.streakWeeks > 0 && <span>{streakText(consistency.streakWeeks)}</span>}
+            {consistency.streakWeeks > 0 && <span aria-hidden="true" className="text-muted">·</span>}
+            <span>{averageText(consistency)}</span>
+            {sessionsThisWeek > 0 && <span aria-hidden="true" className="text-muted">·</span>}
             {sessionsThisWeek > 0 && <span>{sessionsThisWeek}e training deze week</span>}
           </p>
         )}

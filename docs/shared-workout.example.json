@@ -17,7 +17,7 @@
     ]
   },
   "delta": { "volumeKg": 450 },
-  "streak": 6,
+  "consistency": { "streakWeeks": 6, "avgPerWeek": 3.2, "windowWeeks": 8 },
   "weekCount": 2,
   "exercises": [
     {

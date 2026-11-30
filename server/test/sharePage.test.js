@@ -56,13 +56,13 @@ describe('renderSharePage: full payload', () => {
     expect(html).toContain('class="headline celebrate"');
   });
 
-  it('shows the tiles and the optional delta, streak and week count', () => {
+  it('shows the tiles and the optional delta, consistency and week count', () => {
     expect(t).toContain('Duur 1:02 uur');
     expect(t).toContain('Sets 16');
     expect(t).toContain('Volume (kg) 10.475');
     expect(t).toContain('Volume +450 kg t.o.v. vorige keer van dit schema');
-    expect(t).toContain('6 weken op rij getraind');
-    expect(t).toContain('2e training deze week');
+    expect(t).toContain('6 weken op rij · gem. 3,2× per week (laatste 8 weken) · 2e training deze week');
+    expect(t).not.toContain('getraind');
   });
 
   it('shows the highlights: PR with the record difference, progress with the subline', () => {
@@ -170,6 +170,7 @@ describe('renderSharePage: minimal and incomplete payloads', () => {
     p.highlights = 'nope';
     p.delta = { volumeKg: 'veel' };
     p.streak = Infinity;
+    p.consistency = { streakWeeks: -1, avgPerWeek: 'veel', windowWeeks: 99 };
     p.weekCount = -3;
     p.muscleVolume = [{ name: 'Rug' }, null, 7, { name: 'Borst', volumeKg: 300 }];
     p.exercises[0].sets = [null, { n: 'x' }, { n: 1, weight: 80, reps: 8 }];
@@ -185,6 +186,7 @@ describe('renderSharePage: minimal and incomplete payloads', () => {
     expect(t).toContain('Borst 300 kg');
     expect(t).not.toContain('Rug');
     expect(t).not.toContain('weken op rij');
+    expect(t).not.toContain('per week');
     expect(t).not.toContain('training deze week');
     // Sets come from the exercises when the totals are missing; volume tile falls back to "-".
     expect(t).toContain('Sets');
@@ -216,6 +218,51 @@ describe('renderSharePage: minimal and incomplete payloads', () => {
     const p = minimal();
     p.truncated = true;
     expect(text(page.renderSharePage(p, opts))).toContain('Niet alles past op deze pagina');
+  });
+});
+
+describe('consistency (all schemas) and legacy links', () => {
+  const render = mutate => {
+    const p = full();
+    mutate(p);
+    return text(page.renderSharePage(p, opts));
+  };
+
+  it('still renders an old link with only the legacy streak', () => {
+    const t = render(p => {
+      delete p.consistency;
+      p.streak = 6;
+    });
+    expect(t).toContain('6 weken op rij getraind · 2e training deze week');
+    expect(t).not.toContain('per week');
+  });
+
+  it('prefers consistency over a legacy streak', () => {
+    const t = render(p => {
+      p.streak = 9;
+    });
+    expect(t).toContain('6 weken op rij · gem. 3,2× per week');
+    expect(t).not.toContain('9 weken');
+  });
+
+  it('uses singular forms and drops a zero streak', () => {
+    expect(render(p => { p.consistency = { streakWeeks: 1, avgPerWeek: 2, windowWeeks: 1 }; }))
+      .toContain('1 week op rij · gem. 2× per week (laatste week)');
+    const t = render(p => { p.consistency = { streakWeeks: 0, avgPerWeek: 0.5, windowWeeks: 8 }; });
+    expect(t).toContain('gem. 0,5× per week (laatste 8 weken)');
+    expect(t).not.toContain('op rij');
+  });
+
+  it('shows the streak without an average when the average is out of range', () => {
+    const t = render(p => { p.consistency = { streakWeeks: 4, avgPerWeek: 1e9, windowWeeks: 8 }; });
+    expect(t).toContain('4 weken op rij');
+    expect(t).not.toContain('per week');
+    expect(t).not.toMatch(/e\+|Infinity|NaN/);
+  });
+
+  it('ignores unknown keys inside consistency', () => {
+    const html = page.renderSharePage({ ...full(), consistency: { streakWeeks: 3, avgPerWeek: 2, windowWeeks: 8, schema: '<b>Push</b>' } }, opts);
+    expect(html).not.toContain('Push');
   });
 });
 

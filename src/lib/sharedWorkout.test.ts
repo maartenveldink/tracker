@@ -132,7 +132,7 @@ function exampleInput(): BuildInput {
     workout: w,
     summary,
     nameOf: id => names[id] ?? id,
-    streak: 6,
+    consistency: { streakWeeks: 6, avgPerWeek: 3.2, windowWeeks: 8 },
     weekCount: 2,
     muscleVolume: new Map([
       ['hamstrings', 1360],
@@ -167,11 +167,22 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary: summarizeWorkout(w, [w], 'epley'),
       nameOf: () => 'Push-up',
-      streak: 1,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(),
     });
     expect(payload).toEqual(minimal);
+  });
+
+  it('writes consistency (never the legacy streak), rounded and within bounds', () => {
+    const input = exampleInput();
+    const p = buildSharedWorkoutPayload({ ...input, consistency: { streakWeeks: 1, avgPerWeek: 2.04, windowWeeks: 1 } });
+    expect(p.consistency).toEqual({ streakWeeks: 1, avgPerWeek: 2, windowWeeks: 1 });
+    expect(p).not.toHaveProperty('streak');
+    const big = buildSharedWorkoutPayload({ ...input, consistency: { streakWeeks: 5000, avgPerWeek: 500, windowWeeks: 8 } });
+    expect(big.consistency).toEqual({ streakWeeks: 1000, avgPerWeek: 100, windowWeeks: 8 });
+    const none = buildSharedWorkoutPayload({ ...input, consistency: { streakWeeks: 0, avgPerWeek: 0, windowWeeks: 0 } });
+    expect(none).not.toHaveProperty('consistency');
   });
 
   it('never contains notes, ids, body weight, plan data or timestamps', () => {
@@ -215,7 +226,7 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary: summarizeWorkout(w, [w], 'epley'),
       nameOf: id => id.toUpperCase(),
-      streak: 0,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(),
     });
@@ -243,7 +254,7 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary: summarizeWorkout(w, [w], 'epley'),
       nameOf: () => 'Lunge',
-      streak: 0,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(),
     });
@@ -264,7 +275,7 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary: summarizeWorkout(w, [w], 'epley'),
       nameOf: id => id,
-      streak: 0,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(),
     };
@@ -287,7 +298,7 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary,
       nameOf: id => `${id} ${'naam'.repeat(30)}`,
-      streak: 0,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(Array.from({ length: 35 }, (_, i) => [`m${i}`, i * 10] as [string, number])),
     });
@@ -315,7 +326,7 @@ describe('buildSharedWorkoutPayload', () => {
         workout: w,
         summary: summarizeWorkout(w, [w], 'epley'),
         nameOf: id => id,
-        streak: 0,
+        consistency: null,
         weekCount: 0,
         muscleVolume: new Map(),
       }),
@@ -334,7 +345,7 @@ describe('buildSharedWorkoutPayload', () => {
       workout: w,
       summary: summarizeWorkout(w, [w], 'epley'),
       nameOf: () => '<'.repeat(80),
-      streak: 0,
+      consistency: null,
       weekCount: 0,
       muscleVolume: new Map(),
     };
@@ -377,6 +388,19 @@ describe('isSharedWorkoutPayload', () => {
     expect(isSharedWorkoutPayload(minimal)).toBe(true);
   });
 
+  it('still accepts a payload from before `consistency` (legacy streak, no consistency)', () => {
+    const legacy = structuredClone(example) as unknown as Record<string, unknown>;
+    delete legacy.consistency;
+    legacy.streak = 6;
+    expect(isSharedWorkoutPayload(legacy)).toBe(true);
+  });
+
+  it('accepts a streak of 0 next to an average (no training in the week of asOf is impossible, but harmless)', () => {
+    const copy = structuredClone(example) as unknown as Record<string, unknown>;
+    copy.consistency = { streakWeeks: 0, avgPerWeek: 0.1, windowWeeks: 1 };
+    expect(isSharedWorkoutPayload(copy)).toBe(true);
+  });
+
   const variants: Array<[string, (p: Record<string, unknown>) => void]> = [
     ['an unknown top-level key', p => { p.notes = 'x'; }],
     ['an unknown exercise key', p => { (p.exercises as Record<string, unknown>[])[0]!.id = 'abc'; }],
@@ -390,7 +414,13 @@ describe('isSharedWorkoutPayload', () => {
     ['a fractional rep count', p => { ((p.exercises as { sets: { reps: number }[] }[])[0]!.sets[0]!).reps = 8.5; }],
     ['two decimals in a weight', p => { ((p.exercises as { sets: { weight: number }[] }[])[0]!.sets[0]!).weight = 80.25; }],
     ['a lowercase superset label', p => { (p.exercises as { superset?: string }[])[2]!.superset = 'a'; }],
-    ['a streak of 1', p => { p.streak = 1; }],
+    ['a legacy streak of 1', p => { p.streak = 1; }],
+    ['an unknown consistency key', p => { (p.consistency as Record<string, unknown>).schema = 'x'; }],
+    ['an average of 0', p => { (p.consistency as { avgPerWeek: number }).avgPerWeek = 0; }],
+    ['an average with two decimals', p => { (p.consistency as { avgPerWeek: number }).avgPerWeek = 3.25; }],
+    ['a window of 9 weeks', p => { (p.consistency as { windowWeeks: number }).windowWeeks = 9; }],
+    ['a fractional streak', p => { (p.consistency as { streakWeeks: number }).streakWeeks = 1.5; }],
+    ['a consistency that is not an object', p => { p.consistency = 6; }],
     ['pr: false', p => { (p.exercises as { pr?: unknown }[])[0]!.pr = false; }],
     ['a 1RM on a new exercise', p => { (p.exercises as { avg1RMKg?: number }[])[1]!.avg1RMKg = 50; }],
     ['a non-positive PR delta', p => { (p.highlights as { prs: { deltaKg: number }[] }).prs[0]!.deltaKg = 0; }],

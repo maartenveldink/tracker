@@ -2,6 +2,7 @@ import type { Workout, WorkoutSet } from '../db/index';
 import { getMuscleGroupById } from '../features/training/db/muscles';
 import { isCompletedSet } from '../features/training/lib/sets';
 import { summaryHeadline, type WorkoutSummaryData } from '../features/training/lib/workoutSummary';
+import { CONSISTENCY_WINDOW_WEEKS, type TrainingConsistency } from '../features/training/lib/consistency';
 
 /**
  * Payload of a public share link (contract: `docs/shared-workout-format.md`, SHARE-0).
@@ -53,6 +54,13 @@ export interface SharedMuscleVolume {
   volumeKg: number;
 }
 
+/** How consistently the owner trains, as at this training, all schemas together (`lib/consistency.ts`). */
+export interface SharedConsistency {
+  streakWeeks: number;
+  avgPerWeek: number;
+  windowWeeks: number;
+}
+
 export interface SharedWorkoutPayload {
   v: 1;
   title: string;
@@ -62,8 +70,10 @@ export interface SharedWorkoutPayload {
   totals: { sets: number; volumeKg: number; exercises: number };
   highlights: { prs: SharedHighlightPR[]; improved: SharedHighlightImproved[] };
   delta?: { volumeKg: number };
+  /** Legacy (links made before `consistency`): weeks in a row, >= 2. No longer written. */
   streak?: number;
   weekCount?: number;
+  consistency?: SharedConsistency;
   exercises: SharedExercise[];
   muscleVolume?: SharedMuscleVolume[];
   truncated?: true;
@@ -91,8 +101,8 @@ export interface BuildInput {
   /** `summarizeWorkout(workout, history, formula)`. */
   summary: WorkoutSummaryData;
   nameOf: (exerciseId: string) => string;
-  /** `calculateStreak(upToThis)`; sent only when >= 2. */
-  streak: number;
+  /** `trainingConsistency(history, startedAt)`; sent when there is at least one training. */
+  consistency: TrainingConsistency | null;
   /** `statsForWeek(upToThis, startedAt).sessions` when in the current week, else 0. */
   weekCount: number;
   /** `volumePerMuscleGroup([workout], exerciseMap)`. */
@@ -109,6 +119,7 @@ const MAX_HIGHLIGHTS = 60;
 const MAX_MUSCLES = 30;
 const MAX_VOLUME = 10_000_000;
 const MAX_ONE_RM = 10_000;
+const MAX_AVG_PER_WEEK = 100;
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -306,7 +317,15 @@ export function buildSharedWorkoutPayload(input: BuildInput): SharedWorkoutPaylo
     },
     highlights: { prs, improved },
     ...(summary.volumeDelta !== null ? { delta: { volumeKg: volume(summary.volumeDelta) } } : {}),
-    ...(input.streak >= 2 ? { streak: Math.min(input.streak, 1000) } : {}),
+    ...(input.consistency && input.consistency.avgPerWeek > 0 && input.consistency.windowWeeks > 0
+      ? {
+          consistency: {
+            streakWeeks: clamp(input.consistency.streakWeeks, 0, 1000),
+            avgPerWeek: clamp(round1(input.consistency.avgPerWeek), 0.1, MAX_AVG_PER_WEEK),
+            windowWeeks: clamp(input.consistency.windowWeeks, 1, CONSISTENCY_WINDOW_WEEKS),
+          },
+        }
+      : {}),
     ...(input.weekCount > 0 ? { weekCount: Math.min(input.weekCount, 50) } : {}),
     exercises,
     ...(muscleVolume.length > 0 ? { muscleVolume } : {}),
@@ -418,12 +437,12 @@ export function isSharedWorkoutPayload(value: unknown): value is SharedWorkoutPa
     !onlyKeys(
       v,
       ['v', 'title', 'date', 'durationMin', 'headline', 'totals', 'highlights', 'exercises'],
-      ['delta', 'streak', 'weekCount', 'muscleVolume', 'truncated'],
+      ['delta', 'streak', 'weekCount', 'consistency', 'muscleVolume', 'truncated'],
     )
   ) {
     return false;
   }
-  const { headline, totals, highlights, delta } = v;
+  const { headline, totals, highlights, delta, consistency } = v;
   const ok =
     v.v === SHARED_WORKOUT_VERSION &&
     isText(v.title, 1, MAX_TEXT) &&
@@ -446,6 +465,16 @@ export function isSharedWorkoutPayload(value: unknown): value is SharedWorkoutPa
     optional(v, 'delta', () => isObj(delta) && onlyKeys(delta, ['volumeKg']) && isInt(delta.volumeKg, -MAX_VOLUME, MAX_VOLUME)) &&
     optional(v, 'streak', n => isInt(n, 2, 1000)) &&
     optional(v, 'weekCount', n => isInt(n, 1, 50)) &&
+    optional(
+      v,
+      'consistency',
+      () =>
+        isObj(consistency) &&
+        onlyKeys(consistency, ['streakWeeks', 'avgPerWeek', 'windowWeeks']) &&
+        isInt(consistency.streakWeeks, 0, 1000) &&
+        isDecimal1(consistency.avgPerWeek, 0.1, MAX_AVG_PER_WEEK) &&
+        isInt(consistency.windowWeeks, 1, CONSISTENCY_WINDOW_WEEKS),
+    ) &&
     isArray(v.exercises, 1, MAX_EXERCISES, isExercise) &&
     optional(v, 'muscleVolume', m => isArray(m, 0, MAX_MUSCLES, isMuscle)) &&
     optional(v, 'truncated', t => t === true);

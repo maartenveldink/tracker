@@ -261,6 +261,22 @@ function readMuscles(list) {
     .map(function (x) { return x.m; });
 }
 
+/** `consistency` (all schemas together): each field on its own, out of range -> null. */
+function readConsistency(c) {
+  if (!isObject(c)) return null;
+  var avg = num(c.avgPerWeek);
+  var view = {
+    streakWeeks: int(c.streakWeeks, 1, 1000),
+    avgPerWeek: avg !== null && avg >= 0.05 && avg <= 100 ? Math.round(avg * 10) / 10 : null,
+    windowWeeks: int(c.windowWeeks, 1, 8),
+  };
+  if (view.avgPerWeek === null || view.windowWeeks === null) {
+    view.avgPerWeek = null;
+    view.windowWeeks = null;
+  }
+  return view.streakWeeks !== null || view.avgPerWeek !== null ? view : null;
+}
+
 /** The renderable view of a payload, or null when it cannot be shown (-> 404 page). */
 function readPayload(p) {
   if (!isObject(p) || p.v !== 1) return null;
@@ -298,6 +314,8 @@ function readPayload(p) {
     exerciseCount: exerciseCount !== null && exerciseCount > 0 ? exerciseCount : exercises.length,
     highlights: readHighlights(p.highlights),
     deltaVolumeKg: delta,
+    consistency: readConsistency(p.consistency),
+    // Legacy links (before `consistency`); only shown when there is no consistency.
     streak: int(p.streak, 2, 1000),
     weekCount: int(p.weekCount, 1, 50),
     exercises: exercises,
@@ -694,7 +712,18 @@ function renderSharePage(payload, options) {
     );
   }
   var streakParts = [];
-  if (view.streak !== null) streakParts.push(view.streak + ' weken op rij getraind');
+  var c = view.consistency;
+  if (c) {
+    if (c.streakWeeks !== null) streakParts.push(plural(c.streakWeeks, 'week', 'weken') + ' op rij');
+    if (c.avgPerWeek !== null) {
+      streakParts.push(
+        'gem. ' + formatDecimal(c.avgPerWeek) + '× per week (' +
+        (c.windowWeeks === 1 ? 'laatste week' : 'laatste ' + c.windowWeeks + ' weken') + ')',
+      );
+    }
+  } else if (view.streak !== null) {
+    streakParts.push(view.streak + ' weken op rij getraind');
+  }
   if (view.weekCount !== null) streakParts.push(view.weekCount + 'e training deze week');
   if (streakParts.length) facts.push('<p>' + streakParts.join(' <span class="muted">·</span> ') + '</p>');
   hero += (facts.length ? '<div class="facts">' + facts.join('') + '</div>' : '') + '</section>';

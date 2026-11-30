@@ -18,6 +18,8 @@ test.describe('Training streak', () => {
     await dashboard.goto();
 
     await expect(dashboard.streak).toHaveText('3');
+    // Average over the last 8 weeks (56 days): 3 trainings / 8 = 0,4.
+    await expect(dashboard.streakAverage).toHaveText('gem. 0,4×/week');
   });
 
   test('keeps counting across the year boundary into a 53-week year', async ({ dashboard, page }) => {
