@@ -25,6 +25,9 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
   400 with a Dutch message, superusers skip them), cascade (a workout tombstone or delete removes its links of
   the same owner; errors are logged, never fail the sync) and the daily cron `shareCleanup` (03:17, removes
   links expired more than a day ago; run by hand as superuser with `POST /api/crons/shareCleanup`).
+- **Rate limit for `/s/` (set by a human in the admin UI, the app does not):** Settings → Rate limits on, keep
+  the defaults and add label `/s/`, 20 requests / 60 s, audience Guest; also set Settings → Trusted proxy to the
+  header the reverse proxy sets, or all visitors share one bucket. Review and details: `../docs/review.share-link.md`.
 
 ## Configuration (environment)
 
