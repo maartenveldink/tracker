@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '../../../db/index';
-import { averageText, streakText, trainingConsistency } from './consistency';
+import { averageText, currentConsistency, streakText, trainingConsistency } from './consistency';
 
 /** Local-time date (month 1-based). */
 const d = (y: number, m: number, day: number, h = 12) => new Date(y, m - 1, day, h);
@@ -115,6 +115,19 @@ describe('trainingConsistency: average per week', () => {
 
   it('is all zero without trainings', () => {
     expect(trainingConsistency([], NOW, NOW)).toEqual({ streakWeeks: 0, avgPerWeek: 0, windowWeeks: 0 });
+  });
+});
+
+describe('currentConsistency (Home)', () => {
+  it('counts a training that starts a little after now (clock skew)', () => {
+    const ws = [workout(new Date(NOW.getTime() + 60_000)), workout(d(2026, 11, 18))];
+    expect(trainingConsistency(ws, NOW, NOW).streakWeeks).toBe(1);
+    expect(currentConsistency(ws, NOW)).toMatchObject({ streakWeeks: 2, avgPerWeek: 1 });
+  });
+
+  it('equals trainingConsistency at now otherwise', () => {
+    const ws = [workout(d(2026, 11, 18)), workout(d(2026, 11, 11))];
+    expect(currentConsistency(ws, NOW)).toEqual(trainingConsistency(ws, NOW, NOW));
   });
 });
 

@@ -8,7 +8,7 @@ import { useExerciseLookup } from '../features/training/hooks/useExercises';
 import { useSchemasQuery, getAllSchemaExercises } from '../features/training/hooks/useSchemas';
 import { useBodyWeights, addBodyWeight } from '../features/training/hooks/useBodyWeight';
 import { statsForWeek, recentPRs } from '../features/training/lib/metrics';
-import { formatAvgPerWeek, trainingConsistency } from '../features/training/lib/consistency';
+import { currentConsistency, formatAvgPerWeek } from '../features/training/lib/consistency';
 import {
   daysAgo,
   isEmptyHome,
@@ -66,7 +66,7 @@ export function DashboardPage() {
 
   const now = useMemo(() => new Date(), []);
   const empty = isEmptyHome(workouts);
-  const consistency = useMemo(() => trainingConsistency(workouts, new Date()), [workouts]);
+  const consistency = useMemo(() => currentConsistency(workouts), [workouts]);
   const week = useMemo(() => statsForWeek(workouts), [workouts]);
   const delta = useMemo(() => volumeDeltaPct(workouts), [workouts]);
   const dots = useMemo(() => weekDots(workouts), [workouts]);

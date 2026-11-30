@@ -64,6 +64,19 @@ export function trainingConsistency(
   return { streakWeeks, avgPerWeek, windowWeeks };
 }
 
+/**
+ * Consistency right now (Home). A training that starts slightly after `now`
+ * (clock skew between synced devices) still counts: asOf is the later of now and
+ * the newest training.
+ */
+export function currentConsistency(workouts: readonly Workout[], now: Date = new Date()): TrainingConsistency {
+  let asOf = now.getTime();
+  for (const w of workouts) {
+    if (w.status === 'completed' && !w.deleted) asOf = Math.max(asOf, w.startedAt.getTime());
+  }
+  return trainingConsistency(workouts, new Date(asOf), now);
+}
+
 /** "3,2" / "3": Dutch decimal comma, at most one decimal. */
 export function formatAvgPerWeek(avg: number): string {
   return avg.toLocaleString('nl-NL', { maximumFractionDigits: 1 });
