@@ -53,7 +53,7 @@ test.describe('Exercise goal', () => {
     await progress.goto();
     await progress.openTab('Overzicht');
     await expect(progress.goalBar(BENCH)).toHaveAttribute('aria-valuenow', '80');
-    await expect(page.getByText(ROW).first()).toBeVisible();
+    await expect(page.getByText(ROW).and(page.locator(':not(option)')).first()).toBeVisible();
     await expect(progress.goalBar(ROW)).toHaveCount(0);
   });
 
