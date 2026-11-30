@@ -6,6 +6,8 @@ export const MONTH_NAMES = [
   'juli', 'augustus', 'september', 'oktober', 'november', 'december',
 ];
 
+export const MONTH_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
 export interface CalendarCell {
   /** Day of month, 1-based. */
   day: number;
@@ -125,4 +127,44 @@ export function monthWeekAverage(workouts: readonly Workout[], ref: MonthRef, no
 export function monthWeekAverageText(average: number, month: number): string {
   const value = average.toLocaleString('nl-NL', { maximumFractionDigits: 1 });
   return `gem. ${value}× per week in ${MONTH_NAMES[month]}`;
+}
+
+export interface MonthlyWeekAverage extends MonthRef {
+  /** Short Dutch month name, e.g. "nov". */
+  label: string;
+  /** Trainings per week in the month (see `monthWeekAverage`); 0 for a month without trainings. */
+  average: number;
+  trainings: number;
+  /** The running month: counted up to and including today only. */
+  partial: boolean;
+}
+
+/**
+ * One entry per month for the last `months` months, oldest first, the last one being the
+ * month of `now`. Same definition as `monthWeekAverage` for every month; months without
+ * trainings get 0 (an empty bar is meaningful in a trend).
+ */
+export function monthlyWeekAverages(
+  workouts: readonly Workout[],
+  months: number,
+  now: Date,
+): MonthlyWeekAverage[] {
+  const current: MonthRef = { year: now.getFullYear(), month: now.getMonth() };
+  return Array.from({ length: months }, (_, i) => {
+    const ref = shiftMonth(current, i - (months - 1));
+    return {
+      ...ref,
+      label: MONTH_SHORT[ref.month]!,
+      average: monthWeekAverage(workouts, ref, now) ?? 0,
+      trainings: monthStats(workouts, ref).trainings,
+      partial: ref.year === current.year && ref.month === current.month,
+    };
+  });
+}
+
+/** Mean of the monthly averages over the shown period, one decimal; null when nothing was trained. */
+export function periodAverage(rows: readonly MonthlyWeekAverage[]): number | null {
+  if (rows.every(r => r.trainings === 0) || rows.length === 0) return null;
+  const sum = rows.reduce((total, r) => total + r.average, 0);
+  return Math.round((sum / rows.length) * 10) / 10;
 }
