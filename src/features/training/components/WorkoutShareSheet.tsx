@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
-import { Copy, FileText, Link2, Share2 } from 'lucide-react';
+import { Copy, FileText, Link2, LogIn, Share2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { ReloginSheet } from '@/features/auth/ReloginSheet';
 import { backendConfigured, hasStoredIdentity } from '@/lib/pb';
 import type { SharedWorkoutPayload } from '@/lib/sharedWorkout';
 import {
@@ -11,6 +12,7 @@ import {
   SHARE_DAY_OPTIONS,
   createShareLink,
   formatExpiryDate,
+  isSessionExpiredShareError,
   listShareLinks,
   revokeShareLink,
   shareLinkErrorMessage,
@@ -97,6 +99,9 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
   const [links, setLinks] = useState<ShareLink[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [toRevoke, setToRevoke] = useState<ShareLink | null>(null);
+  // The session expired: what to retry after "Opnieuw inloggen" (null = no relogin needed).
+  const [retryAfterLogin, setRetryAfterLogin] = useState<'create' | 'list' | null>(null);
+  const [reloginOpen, setReloginOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -104,6 +109,7 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
       setListError(null);
     } catch (err) {
       setListError(errorText(err));
+      if (isSessionExpiredShareError(err)) setRetryAfterLogin(r => r ?? 'list');
     }
   }, [workoutId]);
 
@@ -120,8 +126,17 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
       setError(null);
       setStatus('');
       setDays(DEFAULT_SHARE_DAYS);
+      setRetryAfterLogin(null);
     }
   }, [open]);
+
+  function afterRelogin() {
+    const retry = retryAfterLogin;
+    setRetryAfterLogin(null);
+    setListError(null);
+    if (retry === 'create') void makeLink();
+    else void refresh();
+  }
 
   async function makeLink() {
     if (!payload.ok || busy) return;
@@ -132,9 +147,11 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
       const link = await createShareLink(payload.value, workoutId, days);
       setCreated(link);
       setStatus('Link gemaakt.');
+      setRetryAfterLogin(null);
       void refresh();
     } catch (err) {
       setError(errorText(err));
+      if (isSessionExpiredShareError(err)) setRetryAfterLogin('create');
     } finally {
       setBusy(false);
     }
@@ -160,6 +177,7 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
       setStatus('Link ingetrokken.');
     } catch (err) {
       setListError(errorText(err));
+      if (isSessionExpiredShareError(err)) setRetryAfterLogin(r => r ?? 'list');
     }
     void refresh();
   }
@@ -234,6 +252,12 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
                 <p role="alert" className="text-caption text-danger">
                   {error}
                 </p>
+              )}
+              {retryAfterLogin !== null && (
+                <Button variant="outline" className="w-full" onClick={() => setReloginOpen(true)}>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Opnieuw inloggen
+                </Button>
               )}
 
               {created && (
@@ -323,6 +347,11 @@ export function WorkoutShareSheet({ open, onOpenChange, workoutId, payload, onSh
           variant="danger"
           onConfirm={() => void revoke()}
           onCancel={() => setToRevoke(null)}
+        />
+        <ReloginSheet
+          open={reloginOpen}
+          onOpenChange={setReloginOpen}
+          onSuccess={afterRelogin}
         />
       </SheetContent>
     </Sheet>

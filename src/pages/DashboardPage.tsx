@@ -23,6 +23,7 @@ import { todayISO } from '../lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { DeloadCard } from '../features/training/components/DeloadCard';
 import { HabitsTodayCard } from '../features/habits/components/HabitsTodayCard';
+import { SessionExpiredBanner } from '../features/auth/SessionExpiredBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -126,6 +127,8 @@ export function DashboardPage() {
         <p className="text-small text-muted">{dateLine(now)}</p>
         <h1 className="font-display text-screen font-bold tracking-tight">Vandaag</h1>
       </header>
+
+      <SessionExpiredBanner />
 
       {loading ? null : (<>
       {/* Resume active/paused workout */}

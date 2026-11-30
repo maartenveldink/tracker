@@ -1,2 +1,2 @@
-export { syncNow, requestSync, startSync, resetSyncCursors } from './engine';
-export { useSyncStatus, type SyncState, type SyncStatus } from './status';
+export { syncNow, requestSync, startSync, resetSyncCursors, countUnsyncedChanges } from './engine';
+export { setSyncState, useSyncStatus, type SyncState, type SyncStatus } from './status';

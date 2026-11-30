@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { pb, hasStoredIdentity, backendConfigured } from '@/lib/pb';
-import { resetSyncCursors } from '@/lib/sync';
+import { resetSyncCursors, syncNow } from '@/lib/sync';
+import { reloginWithPassword, reloginWithGoogle } from '@/lib/session';
 import { clearAllData } from '@/features/training/db/seedDemoWorkouts';
 
 /**
@@ -38,6 +39,14 @@ interface AuthContextValue {
   continueWithoutAccount: () => void;
   /** Leave local mode and show the login screen (to create/sign in to an account). */
   goToLogin: () => void;
+  /**
+   * Log in again as the *same* user after the session expired, without logging
+   * out: local data and sync cursors stay, then a sync pushes pending changes.
+   * Rejects (ReloginError) for another account.
+   */
+  relogin: (password: string) => Promise<void>;
+  reloginGoogle: () => Promise<void>;
+  /** Signs out and wipes the local copy of the data on this device. */
   logout: () => Promise<void>;
 }
 
@@ -76,6 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(LOCAL_ONLY_KEY);
   }
 
+  async function relogin(password: string): Promise<void> {
+    await reloginWithPassword(password);
+    void syncNow();
+  }
+
+  async function reloginGoogle(): Promise<void> {
+    await reloginWithGoogle();
+    void syncNow();
+  }
+
   function continueWithoutAccount(): void {
     localStorage.setItem(LOCAL_ONLY_KEY, 'true');
     setMode('local');
@@ -107,6 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithGoogle,
         continueWithoutAccount,
         goToLogin,
+        relogin,
+        reloginGoogle,
         logout,
       }}
     >

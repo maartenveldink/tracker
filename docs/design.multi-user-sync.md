@@ -224,6 +224,38 @@ backend-check of een geldig token.** Concreet:
 Het loginscherm (G-01) geldt dus alleen bij "nooit eerder ingelogd op dit
 apparaat", niet bij een toevallig verlopen token.
 
+### Sessie verlopen & opnieuw inloggen
+
+Een PocketBase-token kan alleen worden ververst zolang het nog geldig is
+(`authRefresh` met een verlopen token geeft 401). Daarom:
+
+- **Proactief verlengen** (`src/lib/session.ts` `ensureSession`, regels puur in
+  `src/lib/authSession.ts`): bij het opstarten (eerste sync) en bij elke sync
+  leest de app `exp` uit het JWT; is het token nog geldig maar verloopt het
+  binnen 7 dagen, dan volgt één `authRefresh` (hooguit eens per 10 min, geen
+  verkeer als het niet nodig is; een mislukte refresh offline breekt niets).
+  Token-duur stelt de eigenaar in op de beheerpagina (`server/README.md`, advies
+  90 dagen).
+- **Sync-status `session-expired`** ("Sessie verlopen") naast `offline`: token
+  ongeldig en de server weigert de refresh (400/401/403/404), of een push krijgt
+  401 → `session-expired`; netwerkfout/status 0 → `offline`; 5xx → `error`
+  (`classifyAuthError`). Een geweigerd token wordt niet opnieuw geprobeerd tot er
+  een nieuw token is. AccountCard en een rustige kaart op Home tonen dan "Je
+  sessie is verlopen…" met **Opnieuw inloggen**; de deel-sheet ook (en probeert
+  daarna opnieuw).
+- **Opnieuw inloggen zonder uitloggen** (`ReloginSheet`, `reloginWithPassword` /
+  `reloginWithGoogle`): alleen het wachtwoord van de bekende gebruiker; inloggen
+  gebeurt op een tijdelijke client met een geheugen-auth-store, en pas als het
+  user-id gelijk is aan de opgeslagen gebruiker gaat het nieuwe token in de
+  auth-store (een ander account wordt geweigerd, er wordt niets opgeslagen).
+  Lokale data en sync-cursors blijven staan; daarna start direct een sync die de
+  dirty rijen pusht. Het wachtwoord wordt nergens bewaard.
+- **Uitloggen wist de lokale kopie** (`clearAllData`). De bevestiging telt de
+  niet-gesynchroniseerde rijen (`countUnsyncedChanges`, regels in
+  `lib/sync/logoutRisk.ts`) en waarschuwt bij > 0 of een verlopen sessie, met
+  "Eerst back-up maken (JSON-export)" (en "Opnieuw inloggen" bij een verlopen
+  sessie); uitloggen blijft mogelijk.
+
 ### Migratie van jouw bestaande lokale data
 
 Nieuwe Dexie-versie (v17) draait eenmalig op jouw apparaat:
@@ -340,7 +372,7 @@ stories).
 | D-04 | Tombstones syncen beide kanten op | Delete op apparaat 1 verwijdert het item op apparaat 2 |
 | D-05 | Sync triggert bij start, online-event, na mutatie (debounced) en periodiek/realtime | Wijziging op A verschijnt op B binnen één sync-cyclus |
 | D-06 | Sync faalt gracieus offline | Geen crash/dataverlies zonder net; hervat bij verbinding |
-| D-07 | Sync-status is zichtbaar | UI toont "gesynct / bezig / offline / fout" |
+| D-07 | Sync-status is zichtbaar | UI toont "gesynct / bezig / offline / sessie verlopen / fout" |
 | D-08 | Verlopen token blokkeert alleen sync, niet de app | Bij verlopen token blijft de app + lokale data bruikbaar; token wordt opportunistisch ververst zodra online |
 
 ### Epic E — PocketBase-configuratie (server)

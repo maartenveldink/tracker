@@ -16,11 +16,17 @@ const DAY_MS = 86_400_000;
 
 /** An error with a Dutch message that can be shown as is. */
 export class ShareLinkError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** `session-expired`: the sheet offers "Opnieuw inloggen" and then tries again. */
+    readonly code?: 'session-expired',
+  ) {
     super(message);
     this.name = 'ShareLinkError';
   }
 }
+
+const SESSION_EXPIRED = 'Je sessie is verlopen. Log opnieuw in om een link te maken.';
 
 export interface ShareLink {
   /** PocketBase record id (only for revoking; never in the URL). */
@@ -144,7 +150,7 @@ export function shareLinkErrorMessage(err: unknown, online: boolean): string {
   const e = asErrorLike(err);
   const status = typeof e.status === 'number' ? e.status : undefined;
   if (status === 0 || e.isAbort === true) return OFFLINE;
-  if (status === 401 || status === 403) return 'Je bent niet (meer) ingelogd. Log opnieuw in om een link te maken.';
+  if (status === 401 || status === 403) return SESSION_EXPIRED;
   if (isLimitError(err)) {
     return 'Je hebt al 50 actieve links. Trek er een in of wacht tot er een verloopt.';
   }
@@ -153,6 +159,13 @@ export function shareLinkErrorMessage(err: unknown, online: boolean): string {
   }
   if (status === 404) return 'Delen via een link is nog niet beschikbaar op de server.';
   return 'Dat is mislukt. Probeer het later opnieuw.';
+}
+
+/** True when the error means "log in again" (the sheet then shows "Opnieuw inloggen"). */
+export function isSessionExpiredShareError(err: unknown): boolean {
+  if (err instanceof ShareLinkError) return err.code === 'session-expired';
+  const status = asErrorLike(err).status;
+  return status === 401 || status === 403;
 }
 
 // --- Network (PocketBase) ---
@@ -171,13 +184,15 @@ async function requireSession() {
   if (!backendConfigured()) throw new ShareLinkError('Delen via een link kan alleen met een server.');
   if (!hasStoredIdentity()) throw new ShareLinkError('Log in om een link te maken.');
   if (!isOnline()) throw new ShareLinkError(OFFLINE);
-  if (!pb.authStore.isValid) {
-    try {
-      await pb.collection('users').authRefresh();
-    } catch {
-      throw new ShareLinkError('Je bent niet (meer) ingelogd. Log opnieuw in om een link te maken.');
-    }
+  const { ensureSession } = await import('./session');
+  const session = await ensureSession();
+  if (session === 'offline') throw new ShareLinkError(OFFLINE);
+  if (session === 'session-expired') {
+    const { setSyncState } = await import('./sync');
+    setSyncState('session-expired');
+    throw new ShareLinkError(SESSION_EXPIRED, 'session-expired');
   }
+  if (session === 'error') throw new ShareLinkError('De server is nu niet bereikbaar. Probeer het later opnieuw.');
   const owner = pb.authStore.record?.id;
   if (!owner) throw new ShareLinkError('Log in om een link te maken.');
   return { pb, owner };
@@ -187,7 +202,9 @@ async function withMessage<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (err) {
-    throw err instanceof ShareLinkError ? err : new ShareLinkError(shareLinkErrorMessage(err, isOnline()));
+    if (err instanceof ShareLinkError) throw err;
+    const message = shareLinkErrorMessage(err, isOnline());
+    throw new ShareLinkError(message, isSessionExpiredShareError(err) ? 'session-expired' : undefined);
   }
 }
 

@@ -107,8 +107,8 @@ describe('shareLinkErrorMessage', () => {
     expect(shareLinkErrorMessage({ status: 0 }, true)).toMatch(/offline/i);
     expect(shareLinkErrorMessage(new Error('x'), false)).toMatch(/offline/i);
     expect(shareLinkErrorMessage({ status: 0, isAbort: true }, true)).toMatch(/offline/i);
-    expect(shareLinkErrorMessage({ status: 401 }, true)).toMatch(/ingelogd/);
-    expect(shareLinkErrorMessage({ status: 403 }, true)).toMatch(/ingelogd/);
+    expect(shareLinkErrorMessage({ status: 401 }, true)).toMatch(/sessie is verlopen/i);
+    expect(shareLinkErrorMessage({ status: 403 }, true)).toMatch(/sessie is verlopen/i);
     expect(
       shareLinkErrorMessage({ status: 400, response: { message: 'Maximaal 50 actieve links' } }, true),
     ).toMatch(/50 actieve links/);
@@ -122,5 +122,18 @@ describe('shareLinkErrorMessage', () => {
     expect(shareLinkErrorMessage({ status: 404 }, true)).toMatch(/niet beschikbaar/);
     expect(shareLinkErrorMessage({ status: 500 }, true)).toMatch(/mislukt/);
     expect(shareLinkErrorMessage(new ShareLinkError('Eigen melding.'), true)).toBe('Eigen melding.');
+  });
+});
+
+describe('isSessionExpiredShareError', () => {
+  it('is true for a 401/403 or an expired-session ShareLinkError', async () => {
+    const { isSessionExpiredShareError, ShareLinkError: E } = await import('./shareLink');
+    expect(isSessionExpiredShareError({ status: 401 })).toBe(true);
+    expect(isSessionExpiredShareError({ status: 403 })).toBe(true);
+    expect(isSessionExpiredShareError(new E('x', 'session-expired'))).toBe(true);
+    expect(isSessionExpiredShareError(new E('x'))).toBe(false);
+    expect(isSessionExpiredShareError({ status: 0 })).toBe(false);
+    expect(isSessionExpiredShareError({ status: 400 })).toBe(false);
+    expect(isSessionExpiredShareError(null)).toBe(false);
   });
 });
