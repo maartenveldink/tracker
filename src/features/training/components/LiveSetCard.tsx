@@ -15,17 +15,32 @@ interface ValueColumnProps {
   hint?: string | null;
   hintTestId?: string;
   reserve?: boolean;
+  /** Small text button next to the label (e.g. "Schijven"). */
+  action?: { label: string; testId: string; onClick: () => void };
 }
 
 /** One column of the set card: label, big typeable value, − and + below. */
-function ValueColumn({ label, testId, inputMode, value, onChange, onStep, minusLabel, plusLabel, invalid, hint, hintTestId = 'set-goal', reserve }: ValueColumnProps) {
+function ValueColumn({ label, testId, inputMode, value, onChange, onStep, minusLabel, plusLabel, invalid, hint, hintTestId = 'set-goal', reserve, action }: ValueColumnProps) {
   const btn =
     'flex h-[52px] min-w-touch max-w-[66px] flex-1 items-center justify-center rounded-button bg-line text-text transition-colors hover:bg-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
     <div className="flex min-w-0 flex-col items-center gap-0.5">
-      <label htmlFor={testId} className="text-small text-muted">
-        {label}
-      </label>
+      <div className="flex items-center gap-2">
+        <label htmlFor={testId} className="text-small text-muted">
+          {label}
+        </label>
+        {/* Same height as the plain label (no layout shift); the ::before widens the tap target to 44px. */}
+        {action && (
+          <button
+            type="button"
+            data-testid={action.testId}
+            onClick={action.onClick}
+            className="relative rounded-button text-small font-semibold text-accent before:absolute before:-inset-x-2 before:-inset-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {action.label}
+          </button>
+        )}
+      </div>
       {hint ? (
         <span data-testid={hintTestId} className="text-caption font-semibold text-accent-2">
           {hint}
@@ -78,6 +93,8 @@ interface LiveSetCardProps {
   goalText?: string | null;
   /** Planned weight of the opened set ("Doel 60 kg"); empty but reserved when only reps are planned. */
   goalWeightText?: string | null;
+  /** Opens the plate calculator; only passed for plate exercises. */
+  onShowPlates?: () => void;
 }
 
 /**
@@ -95,6 +112,7 @@ export function LiveSetCard({
   inputError,
   goalText,
   goalWeightText,
+  onShowPlates,
 }: LiveSetCardProps) {
   return (
     <div className="mt-1.5 rounded-[24px] border border-line bg-surface px-4 pb-4 pt-[18px]">
@@ -112,6 +130,7 @@ export function LiveSetCard({
           hint={goalWeightText}
           hintTestId="set-goal-weight"
           reserve={!!goalText}
+          action={onShowPlates ? { label: 'Schijven', testId: 'plates-button', onClick: onShowPlates } : undefined}
         />
         <div className="bg-line" aria-hidden="true" />
         <ValueColumn

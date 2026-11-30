@@ -83,12 +83,14 @@ import {
 } from '../lib/restBar';
 import { LiveOverviewSheet, type OverviewRow } from '../components/LiveOverviewSheet';
 import { LiveAddExerciseSheet } from '../components/LiveAddExerciseSheet';
+import { DEFAULT_BAR_WEIGHT } from '../lib/plates';
+import { LivePlatesSheet } from '../components/LivePlatesSheet';
 import { useSettings } from '../../../hooks/useSettings';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { isCompletedSet, isWeightedSet } from '../lib/sets';
-import { canAddWarmup, DEFAULT_BAR_WEIGHT, warmupNumber, warmupSets, workingWeightOf } from '../lib/warmup';
+import { canAddWarmup, warmupNumber, warmupSets, workingWeightOf } from '../lib/warmup';
 import { cn, formatDurationClock } from '@/lib/utils';
 import { Pause, Play, ListChecks, Minus, Plus, Link2 } from 'lucide-react';
 import type { Workout, WorkoutSet } from '../../../db/index';
@@ -215,6 +217,7 @@ export function WorkoutPage() {
   const [showOverview, setShowOverview] = useState(false);
   const [showAddExercise, setShowAddExercise] = useState(false);
   const [showFinish, setShowFinish] = useState(false);
+  const [showPlates, setShowPlates] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [exerciseNotesDraft, setExerciseNotesDraft] = useState<{ idx: number; text: string } | null>(null);
   const [workoutNotesDraft, setWorkoutNotesDraft] = useState<string | null>(null);
@@ -500,7 +503,7 @@ export function WorkoutPage() {
       ? warmupSets(
           warmupBase,
           resolveStep(weightStep).stepKg,
-          currentExercise.equipment === 'plates' ? DEFAULT_BAR_WEIGHT : 0,
+          currentExercise.equipment === 'plates' ? settings.barWeight ?? DEFAULT_BAR_WEIGHT : 0,
         )
       : [];
 
@@ -1044,6 +1047,7 @@ export function WorkoutPage() {
                 inputError={inputError}
                 goalText={openSet.warmup ? null : setGoalText(openSet)}
                 goalWeightText={openSet.warmup ? null : setGoalWeightText(openSet)}
+                onShowPlates={currentExercise?.equipment === 'plates' ? () => setShowPlates(true) : undefined}
               />
             )}
             {inputError && (
@@ -1198,6 +1202,13 @@ export function WorkoutPage() {
         onAdd={openAdd}
       />
 
+      <LivePlatesSheet
+        open={showPlates}
+        onOpenChange={setShowPlates}
+        weight={parseDecimal(weightText)}
+        barWeight={settings.barWeight ?? DEFAULT_BAR_WEIGHT}
+        plates={settings.plates ?? []}
+      />
       <LiveAddExerciseSheet
         open={showAddExercise}
         onOpenChange={setShowAddExercise}

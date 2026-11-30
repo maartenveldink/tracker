@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type AppSettings } from '../db/index';
+import { DEFAULT_BAR_WEIGHT, DEFAULT_PLATES, normalizePlates } from '../features/training/lib/plates';
 
 const DEFAULTS: AppSettings = {
   id: 1,
@@ -24,6 +25,8 @@ const DEFAULTS: AppSettings = {
   celebrationEnabled: true,
   celebrationVibrate: true,
   exerciseTransitionSeconds: 45,
+  barWeight: DEFAULT_BAR_WEIGHT,
+  plates: [...DEFAULT_PLATES],
 };
 
 /**
@@ -56,6 +59,11 @@ export function useSettingsState(): { settings: AppSettings; loaded: boolean } {
       ...DEFAULTS,
       ...row,
       weightSteps: { ...DEFAULTS.weightSteps, ...row.weightSteps },
+      barWeight:
+        typeof row.barWeight === 'number' && Number.isFinite(row.barWeight)
+          ? Math.min(50, Math.max(0, row.barWeight))
+          : DEFAULT_BAR_WEIGHT,
+      plates: normalizePlates(row.plates),
     },
     loaded: true,
   };

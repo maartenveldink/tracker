@@ -19,6 +19,8 @@ import { AccountCard } from '@/features/auth/AccountCard';
 import { useAuth } from '@/features/auth/AuthContext';
 import { backupStatusLabel, fetchLastServerBackup } from '@/lib/serverBackup';
 import { useSettings, updateSettings } from '@/hooks/useSettings';
+import { cn } from '@/lib/utils';
+import { DEFAULT_BAR_WEIGHT } from '@/features/training/lib/plates';
 import {
   WEIGHT_STEP_PRESETS,
   weightStepKey,
@@ -157,6 +159,9 @@ function DurationStepper({
     </div>
   );
 }
+
+/** Plate sizes (kg) that can be switched on or off in Settings. */
+const PLATE_CHOICES = [25, 20, 15, 10, 5, 2.5, 1.25, 1, 0.5, 0.25];
 
 const REST_DEFAULT_ROWS = [
   { key: 'bilateralCompound', label: 'Bilateraal · compound' },
@@ -357,6 +362,65 @@ export function SettingsPage() {
                 </select>
               </div>
             ))}
+          </div>
+        </OptionBlock>
+
+        <Row label="Stangengewicht" hint="Voor de schijvencalculator (0 - 50 kg)">
+          <div className="flex items-center gap-2" role="group" aria-label="Stangengewicht">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 shrink-0"
+              aria-label="Stangengewicht verlagen"
+              disabled={(settings.barWeight ?? DEFAULT_BAR_WEIGHT) <= 0}
+              onClick={() => void updateSettings({ barWeight: Math.max(0, (settings.barWeight ?? DEFAULT_BAR_WEIGHT) - 2.5) })}
+            >
+              -
+            </Button>
+            <span data-testid="bar-weight" className="w-16 text-center font-medium tabular-nums">
+              {(settings.barWeight ?? DEFAULT_BAR_WEIGHT).toLocaleString('nl-NL')} kg
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 shrink-0"
+              aria-label="Stangengewicht verhogen"
+              disabled={(settings.barWeight ?? DEFAULT_BAR_WEIGHT) >= 50}
+              onClick={() => void updateSettings({ barWeight: Math.min(50, (settings.barWeight ?? DEFAULT_BAR_WEIGHT) + 2.5) })}
+            >
+              +
+            </Button>
+          </div>
+        </Row>
+
+        <OptionBlock title="Beschikbare schijven" hint="Per kant, in kg. Kies welke schijven je hebt; de schijvencalculator gebruikt alleen deze. Minstens één blijft aan.">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Beschikbare schijven">
+            {[...new Set([...PLATE_CHOICES, ...(settings.plates ?? [])])]
+              .sort((a, b) => b - a)
+              .map((size) => {
+                const on = (settings.plates ?? []).includes(size);
+                const isLast = on && (settings.plates ?? []).length === 1;
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`${size.toLocaleString('nl-NL')} kg`}
+                    disabled={isLast}
+                    onClick={() =>
+                      void updateSettings({
+                        plates: on ? (settings.plates ?? []).filter((p) => p !== size) : [...(settings.plates ?? []), size],
+                      })
+                    }
+                    className={cn(
+                      'h-touch min-w-touch rounded-button border px-3 text-small font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
+                      on ? 'border-accent bg-accent/15 text-text' : 'border-line-strong bg-bg text-muted',
+                    )}
+                  >
+                    {size.toLocaleString('nl-NL')}
+                  </button>
+                );
+              })}
           </div>
         </OptionBlock>
 
