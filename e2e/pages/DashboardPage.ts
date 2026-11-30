@@ -35,6 +35,11 @@ export class DashboardPage {
     return this.page.getByText(/^gem\. [\d,]+×\/week$/);
   }
 
+  /** The "Deze week" card, a link to the month calendar (`/kalender`). */
+  get weekCard(): Locator {
+    return this.page.getByRole('link', { name: /^Deze week, \d+ sessies?\. Open kalender$/ });
+  }
+
   get resumeButton(): Locator {
     return this.page.getByRole('button', { name: 'Hervat' });
   }

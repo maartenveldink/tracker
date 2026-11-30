@@ -72,3 +72,32 @@ export function formatDayLabel(key: string, withYear = false): string {
   const [y, m, d] = key.split('-').map(Number) as [number, number, number];
   return `${d} ${MONTH_NAMES[m - 1]}${withYear ? ` ${y}` : ''}`;
 }
+
+export interface MonthStats {
+  /** Trainings started in the month. */
+  trainings: number;
+  /** Distinct days with at least one training (two trainings on a day = one day). */
+  days: number;
+}
+
+/** Counts of trainings and trained days in `ref`, by local start date. */
+export function monthStats(workouts: readonly Workout[], ref: MonthRef): MonthStats {
+  const prefix = `${ref.year}-${pad(ref.month + 1)}-`;
+  const days = new Set<string>();
+  let trainings = 0;
+  for (const w of workouts) {
+    const key = localDateKey(w.startedAt);
+    if (!key.startsWith(prefix)) continue;
+    trainings++;
+    days.add(key);
+  }
+  return { trainings, days: days.size };
+}
+
+/** "3 trainingen in november" / "2 dagen getraind". */
+export function monthStatsText(stats: MonthStats, month: number): { trainings: string; days: string } {
+  return {
+    trainings: `${stats.trainings} ${stats.trainings === 1 ? 'training' : 'trainingen'} in ${MONTH_NAMES[month]}`,
+    days: `${stats.days} ${stats.days === 1 ? 'dag' : 'dagen'} getraind`,
+  };
+}

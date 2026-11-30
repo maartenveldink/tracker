@@ -1,7 +1,7 @@
 import { visibleSchemas } from '../features/training/lib/activeSchemas';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Flame, Play, Trophy } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronRight, Flame, Play, Trophy } from 'lucide-react';
 import { useCompletedWorkoutsQuery } from '../features/training/hooks/useProgress';
 import { useActiveWorkout, startWorkout } from '../features/training/hooks/useWorkout';
 import { useExerciseLookup } from '../features/training/hooks/useExercises';
@@ -205,12 +205,19 @@ export function DashboardPage() {
 
       {/* Week card */}
       {!empty && (
-        <Card className="px-[18px] py-4 flex flex-col gap-3">
-          <div className="flex items-baseline justify-between">
-            <span className="text-small font-semibold">Deze week</span>
-            <span className="text-caption text-muted">
-              {week.sessions} {week.sessions === 1 ? 'sessie' : 'sessies'}
-            </span>
+        <Card className="relative px-[18px] py-4 flex flex-col gap-3">
+          <div className="flex min-h-touch items-center justify-between -my-2">
+            <Link
+              to="/kalender"
+              aria-label={`Deze week, ${week.sessions} ${week.sessions === 1 ? 'sessie' : 'sessies'}. Open kalender`}
+              className="flex min-h-touch flex-1 items-center justify-between rounded-md after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            >
+              <span className="text-small font-semibold">Deze week</span>
+              <span className="flex items-center gap-1 text-caption text-muted">
+                {week.sessions} {week.sessions === 1 ? 'sessie' : 'sessies'}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </Link>
           </div>
           <div className="grid grid-cols-7 gap-1.5" role="list" aria-label="Trainingsdagen deze week">
             {dots.map((d, i) => (
