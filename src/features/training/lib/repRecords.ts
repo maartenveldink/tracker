@@ -26,7 +26,7 @@ export interface RepRecord {
 }
 
 /** Sets of one exercise as effective {weight, reps} pairs (unilateral pairs merged to the weaker side). */
-function effectiveSets(sets: WorkoutSet[]): Array<{ weight: number; reps: number }> {
+export function effectiveSets(sets: WorkoutSet[]): Array<{ weight: number; reps: number }> {
   const out: Array<{ weight: number; reps: number }> = [];
   sets.forEach((s, i) => {
     if (!s.side) {

@@ -69,6 +69,17 @@ export class ProgressPage {
     return this.page.getByTestId('weekly-average-summary').getByRole('listitem');
   }
 
+  // --- Krachtindex vs trainingen chart (Overzicht tab) ---
+
+  get strengthChart() {
+    return this.page.getByTestId('strength-frequency-chart');
+  }
+
+  /** Screen-reader summary list, one item per week. */
+  get strengthSummary() {
+    return this.page.getByTestId('strength-frequency-summary').getByRole('listitem');
+  }
+
   async calendarToday(): Promise<void> {
     await this.page.getByRole('button', { name: 'Vandaag', exact: true }).click();
   }
