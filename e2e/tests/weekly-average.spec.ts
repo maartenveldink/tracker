@@ -33,6 +33,30 @@ test.describe('Weekgemiddelde chart', () => {
     await expect(progress.weeklyAveragePeriod('3 mnd')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('tapping a bar shows a readable tooltip and no focus rectangle', async ({ progress, page }) => {
+    await progress.goto();
+    await seedTraining(page, { workouts: [workout(0), workout(2), workout(40)] });
+    await progress.goto();
+    await progress.openTab('Overzicht');
+
+    const chart = progress.weeklyAverageChart;
+    await chart.locator('.recharts-bar-rectangle').last().click();
+    const item = chart.locator('.recharts-tooltip-item').first();
+    await expect(item).toBeVisible();
+    const itemColor = await item.evaluate(el => getComputedStyle(el).color);
+    const bg = await chart.locator('.recharts-default-tooltip').evaluate(el => getComputedStyle(el).backgroundColor);
+    expect(itemColor).not.toBe(bg);
+    expect(itemColor).not.toBe('rgb(0, 0, 0)');
+    // No outlined element inside the chart (browser focus rectangle over the plot).
+    const outlined = await chart.evaluate(root =>
+      [...root.querySelectorAll<HTMLElement | SVGElement>('*')].filter(el => {
+        const cs = getComputedStyle(el);
+        return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+      }).length,
+    );
+    expect(outlined).toBe(0);
+  });
+
   test('shows an empty state without trainings', async ({ progress, page }) => {
     await progress.goto();
     await progress.openTab('Overzicht');

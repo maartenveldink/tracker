@@ -168,3 +168,18 @@ export function periodAverage(rows: readonly MonthlyWeekAverage[]): number | nul
   const sum = rows.reduce((total, r) => total + r.average, 0);
   return Math.round((sum / rows.length) * 10) / 10;
 }
+
+/**
+ * Y-axis for the weekly-average chart: ~15% headroom above the highest bar so it is
+ * never clipped, rounded up to a tidy step (0,5 up to 2; 1 up to 6; else 2), minimum 1.
+ * `ticks` runs 0..max in that step.
+ */
+export function yAxisScale(values: readonly number[]): { max: number; ticks: number[] } {
+  const peak = Math.max(0, ...values);
+  const padded = Math.max(1, peak * 1.15);
+  const step = padded <= 2 ? 0.5 : padded <= 6 ? 1 : 2;
+  const max = Math.max(1, Math.ceil(padded / step - 1e-9) * step);
+  const ticks: number[] = [];
+  for (let t = 0; t <= max + 1e-9; t += step) ticks.push(Math.round(t * 10) / 10);
+  return { max, ticks };
+}
