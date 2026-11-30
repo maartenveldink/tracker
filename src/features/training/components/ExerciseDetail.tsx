@@ -24,6 +24,7 @@ import { ChartFrame, axisTick, tooltipStyles, useChartColors } from './chartThem
 import { detectPlateau, isNewPR } from '../lib/progressInsights';
 import { resolveStep, weightStepForExercise } from '../lib/weightStep';
 import type { Exercise } from '../../../db/index';
+import { RepRecordsTable } from './RepRecordsTable';
 import { GoalProgressBar } from './GoalProgressBar';
 import { goalProgress } from '../lib/goalProgress';
 
@@ -234,6 +235,8 @@ export function ExerciseDetail({
                 </CardContent>
               </Card>
             )}
+
+            <RepRecordsTable exerciseId={exerciseId} exerciseName={exerciseName} />
 
             <WeeklySetsCard />
 

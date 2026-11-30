@@ -156,7 +156,7 @@ describe('summaryHeadline', () => {
     const h = summaryHeadline(summarizeWorkout(today, [first, second, today], epley));
     expect(h.celebrate).toBe(true);
     expect(h.title).toBe('Je bent vooruitgegaan');
-    expect(h.subline).toBe('1 persoonlijk record · 2 van 3 oefeningen beter dan vorige keer');
+    expect(h.subline).toBe('1 persoonlijk record · 1 nieuw reprecord · 2 van 3 oefeningen beter dan vorige keer');
   });
   it('stays honest without improvement', () => {
     const prev = workout(1, [ex('a', [[60, 10]])]);
@@ -188,5 +188,33 @@ describe('shouldPlayArrivalCelebration', () => {
   });
   it('does not play without a completion time', () => {
     expect(shouldPlayArrivalCelebration({ justFinished: true, completedAt: null, now: at(2) })).toBe(false);
+  });
+
+  it('a rep record alone (lower 1RM than before) makes the headline celebrate', () => {
+    // 100 x 3 (est. 1RM 110) earlier; today 85 x 8 is a lower average and no PR, but a new 8-rep record.
+    const prev = workout(1, [ex('a', [[100, 3]])]);
+    const today = workout(5, [ex('a', [[85, 8]])]);
+    const s = summarizeWorkout(today, [prev, today], epley);
+    const a = s.exercises[0]!;
+    expect(a.isPR).toBe(false);
+    expect(a.improved).toBe(false);
+    expect(a.repRecords).toEqual([{ exerciseId: 'a', reps: 8, weight: 85, previousWeight: null }]);
+    expect(s.repRecordCount).toBe(1);
+    expect(hasSomethingToCelebrate(s)).toBe(true);
+    expect(summaryHeadline(s).title).toBe('Je bent vooruitgegaan');
+  });
+
+  it('stays honest "Training voltooid" without PR, improvement or rep record', () => {
+    const prev = workout(1, [ex('a', [[60, 8]])]);
+    const today = workout(5, [ex('a', [[55, 8]])]);
+    const s = summarizeWorkout(today, [prev, today], epley);
+    expect(s.repRecordCount).toBe(0);
+    expect(summaryHeadline(s).title).toBe('Training voltooid');
+  });
+
+  it('only compares rep records with earlier workouts', () => {
+    const old = workout(1, [ex('a', [[60, 8]])]);
+    const later = workout(8, [ex('a', [[100, 8]])]);
+    expect(summarizeWorkout(old, [old, later], epley).repRecordCount).toBe(0);
   });
 });

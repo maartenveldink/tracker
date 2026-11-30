@@ -299,7 +299,8 @@ export function buildSharedWorkoutPayload(input: BuildInput): SharedWorkoutPaylo
   const durationMs = workout.completedAt
     ? workout.completedAt.getTime() - workout.startedAt.getTime() - workout.totalPausedMs
     : 0;
-  const headline = summaryHeadline(summary);
+  // The share payload has no rep-record highlight (contract v1), so the headline must not claim one.
+  const headline = summaryHeadline({ ...summary, repRecordCount: 0 });
 
   const payload: SharedWorkoutPayload = {
     v: 1,

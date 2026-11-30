@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { Trophy } from 'lucide-react';
 import { useCompletedWorkouts } from '../hooks/useProgress';
 import { useExercises } from '../hooks/useExercises';
+import { repRecords, type RepRecord } from '../lib/repRecords';
 import { allTimePRs } from '../lib/metrics';
 import { goalProgress } from '../lib/goalProgress';
+import { RepRecordsLine } from './RepRecordsTable';
 import { GoalProgressBar } from './GoalProgressBar';
 import { useSettings } from '../../../hooks/useSettings';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,6 +30,12 @@ export function RecordsBoard({ onSelect }: { onSelect: (exerciseId: string) => v
         .sort((a, b) => b.best1RM - a.best1RM),
     [workouts, settings.oneRMFormula, byId],
   );
+
+  const repByExercise = useMemo(() => {
+    const m = new Map<string, RepRecord[]>();
+    for (const pr of records) m.set(pr.exerciseId, repRecords(workouts, pr.exerciseId));
+    return m;
+  }, [workouts, records]);
 
   if (records.length === 0) {
     return (
@@ -63,6 +71,7 @@ export function RecordsBoard({ onSelect }: { onSelect: (exerciseId: string) => v
                 </div>
               </CardContent>
             </button>
+            <RepRecordsLine records={repByExercise.get(pr.exerciseId) ?? []} />
             {progress && (
               <GoalProgressBar
                 className="px-3 pb-3"

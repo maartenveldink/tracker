@@ -72,6 +72,11 @@ function HighlightRow({ result, name }: { result: ExerciseResult; name: string }
             <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
             Persoonlijk record!
           </span>
+        ) : result.repRecords.length > 0 && !result.improved ? (
+          <span className="inline-flex items-center gap-1 rounded-chip border border-accent-2 px-2 py-0.5 text-caption font-semibold text-accent-2">
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+            Reprecord
+          </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-chip border border-accent-2 px-2 py-0.5 text-caption font-semibold text-accent-2">
             <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -79,6 +84,14 @@ function HighlightRow({ result, name }: { result: ExerciseResult; name: string }
           </span>
         )}
       </div>
+      {result.repRecords.map(r => (
+        <p key={r.reps} className="mt-1 text-small text-text" data-testid="summary-rep-record">
+          Nieuw record: {kg(r.weight)} kg × {r.reps}
+          {r.previousWeight !== null && (
+            <span className="text-accent-2"> ({signedKg(r.weight - r.previousWeight)} kg)</span>
+          )}
+        </p>
+      ))}
       {result.isPR && result.previousBest1RM !== null && (
         <p className="mt-1 text-small text-text">
           Geschat 1RM {kg(result.best1RM)} kg{' '}
@@ -215,7 +228,7 @@ export function WorkoutSummaryPage() {
   const prIds = new Set(summary.exercises.filter(e => e.isPR).map(e => e.exerciseId));
   // PRs first, then the other "better than last time" exercises.
   const highlights = summary.exercises
-    .filter(e => e.isPR || e.improved)
+    .filter(e => e.isPR || e.improved || e.repRecords.length > 0)
     .sort((a, b) => Number(b.isPR) - Number(a.isPR) || a.index - b.index);
   const title = `${workout.schemaName ?? 'Vrije training'}${workout.schemaDayName ? ` - ${workout.schemaDayName}` : ''}`;
 
