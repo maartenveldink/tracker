@@ -177,8 +177,18 @@ test.describe('Month overview from Home', () => {
     await expect(progress.calendarMonth).toHaveText('november 2026');
     await expect(page.getByTestId('calendar-stats')).toContainText('3 trainingen in november');
     await expect(page.getByTestId('calendar-stats')).toContainText('2 dagen getraind');
+    await expect(page.getByTestId('calendar-stats')).not.toContainText('op rij');
     await expect(progress.calendarDay('7 november')).toHaveAccessibleName('7 november, 1 training');
     await expect(progress.calendarDay('5 november')).toHaveAccessibleName('5 november, 2 trainingen');
+
+    // Week average of the shown month (running month on 7 Nov: 3 x 7 / 7 days = 3), gone in an empty month.
+    await expect(page.getByTestId('calendar-week-average')).toHaveText('gem. 3× per week in november');
+    await progress.calendarPrevious();
+    await expect(progress.calendarMonth).toHaveText('oktober 2026');
+    await expect(page.getByTestId('calendar-stats')).toContainText('0 trainingen in oktober');
+    await expect(page.getByTestId('calendar-week-average')).toHaveCount(0);
+    await progress.calendarNext();
+    await expect(progress.calendarMonth).toHaveText('november 2026');
 
     // Summary from a day, then Sluiten returns to the calendar.
     await progress.calendarDay('7 november').click();

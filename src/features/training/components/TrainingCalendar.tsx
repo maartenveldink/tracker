@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, Dumbbell, Weight } from 'lucide-react';
 import { useCompletedWorkouts } from '../hooks/useProgress';
 import { localDateKey, workoutVolume } from '../lib/metrics';
-import { currentConsistency, averageText, streakText } from '../lib/consistency';
 import {
   MONTH_NAMES,
   monthStats,
   monthStatsText,
+  monthWeekAverage,
+  monthWeekAverageText,
   buildMonthGrid,
   formatDayLabel,
   shiftMonth,
@@ -37,7 +38,7 @@ function trainingLabel(count: number): string {
 interface TrainingCalendarProps {
   /** Where "Sluiten" on the summary returns to. */
   from?: string;
-  /** Show the month statistics (+ consistency) above the grid (the /kalender page). */
+  /** Show the month statistics above the grid (the /kalender page). */
   showStats?: boolean;
 }
 
@@ -60,7 +61,7 @@ export function TrainingCalendar({ from = '/progress?tab=overview', showStats = 
   }
 
   const stats = useMemo(() => monthStatsText(monthStats(workouts, view), view.month), [workouts, view]);
-  const consistency = useMemo(() => currentConsistency(workouts), [workouts]);
+  const weekAverage = useMemo(() => monthWeekAverage(workouts, view, new Date()), [workouts, view]);
 
   const selectedSessions = selected ? (byDay.get(selected) ?? []) : [];
 
@@ -70,9 +71,9 @@ export function TrainingCalendar({ from = '/progress?tab=overview', showStats = 
         <div data-testid="calendar-stats">
           <p className="text-body-lg font-semibold">{stats.trainings}</p>
           <p className="text-small text-muted">{stats.days}</p>
-          {consistency.avgPerWeek > 0 && (
-            <p className="mt-1 text-caption text-muted">
-              {streakText(consistency.streakWeeks)} · {averageText(consistency)}
+          {weekAverage != null && (
+            <p className="mt-1 text-caption text-muted" data-testid="calendar-week-average">
+              {monthWeekAverageText(weekAverage, view.month)}
             </p>
           )}
         </div>

@@ -101,3 +101,28 @@ export function monthStatsText(stats: MonthStats, month: number): { trainings: s
     days: `${stats.days} ${stats.days === 1 ? 'dag' : 'dagen'} getraind`,
   };
 }
+
+/**
+ * Average trainings per week in `ref`: `trainings × 7 / days`, one decimal.
+ * - past month: `days` = days in the month (30 days = 4,3 weeks);
+ * - running month: `days` = days elapsed up to and including today, but at least 7,
+ *   so the first days of the month do not inflate the average;
+ * - future month or no trainings in the month: `null` (nothing to show).
+ * All trainings count (any schema, free ones too); callers pass completed, not-deleted ones.
+ */
+export function monthWeekAverage(workouts: readonly Workout[], ref: MonthRef, now: Date): number | null {
+  const monthIndex = ref.year * 12 + ref.month;
+  const nowIndex = now.getFullYear() * 12 + now.getMonth();
+  if (monthIndex > nowIndex) return null;
+  const { trainings } = monthStats(workouts, ref);
+  if (trainings === 0) return null;
+  const total = daysInMonth(ref.year, ref.month);
+  const days = monthIndex === nowIndex ? Math.min(total, Math.max(7, now.getDate())) : total;
+  return Math.round(((trainings * 7) / days) * 10) / 10;
+}
+
+/** "gem. 2,3× per week in november". */
+export function monthWeekAverageText(average: number, month: number): string {
+  const value = average.toLocaleString('nl-NL', { maximumFractionDigits: 1 });
+  return `gem. ${value}× per week in ${MONTH_NAMES[month]}`;
+}
