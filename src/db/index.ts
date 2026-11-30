@@ -319,6 +319,12 @@ export interface AppSettings {
   barWeight?: number;
   /** Plate sizes (kg, per side) available for the plate calculator (default 25, 20, 15, 10, 5, 2.5, 1.25). */
   plates?: number[];
+  /** Training reminder (4a, local): off by default. Optional: older rows lack these; `useSettings` fills defaults. */
+  reminderEnabled?: boolean;
+  /** Weekdays (0 = Monday … 6 = Sunday) on which the reminder is due. */
+  reminderDays?: number[];
+  /** Local time of day `HH:MM` from which the reminder is due. */
+  reminderTime?: string;
   /**
    * Sync metadata. Settings stays a local singleton (id=1) but syncs as one
    * per-user record; `deleted` is not meaningful here so we only track the

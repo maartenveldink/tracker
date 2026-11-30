@@ -1,6 +1,7 @@
 import { db, type AppSettings } from '../../../db/index';
 import { seedDatabase } from './seed';
 import { clearDeloadDismissal } from '../lib/deloadDismiss';
+import { clearReminderState } from '../../../lib/reminderStorage';
 
 const SETTINGS_DEFAULTS: AppSettings = {
   id: 1,
@@ -47,5 +48,7 @@ export async function clearAllData(): Promise<void> {
   );
   // Same for the device-local "hide deload notice" snooze.
   clearDeloadDismissal();
+  // And the device-local "last reminded" day of the training reminder.
+  clearReminderState();
   await seedDatabase();
 }

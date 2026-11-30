@@ -22,6 +22,7 @@ import { estimateExercisesSeconds, formatEstimatedTime } from '../features/train
 import { useSettings } from '../hooks/useSettings';
 import { todayISO } from '../lib/dateUtils';
 import { cn } from '@/lib/utils';
+import { ReminderCard } from '../features/training/components/ReminderCard';
 import { DeloadCard } from '../features/training/components/DeloadCard';
 import { HabitsTodayCard } from '../features/habits/components/HabitsTodayCard';
 import { SessionExpiredBanner } from '../features/auth/SessionExpiredBanner';
@@ -132,6 +133,8 @@ export function DashboardPage() {
       <SessionExpiredBanner />
 
       {loading ? null : (<>
+      <ReminderCard />
+
       {/* Resume active/paused workout */}
       {active && (
         <Card emphasis>
