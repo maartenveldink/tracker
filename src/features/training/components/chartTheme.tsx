@@ -53,13 +53,19 @@ export function tooltipStyles(c: ChartColors) {
       fontSize: '12px',
     },
     labelStyle: { color: c.text },
+    // Recharts colours each item with the series colour/black by default: unreadable on the dark surface.
+    itemStyle: { color: c.text },
   };
 }
 
-/** Gives a chart an accessible name (the SVG itself is not navigable). */
+/**
+ * Gives a chart an accessible name (the SVG itself is not navigable). Recharts' accessibilityLayer
+ * makes its wrapper/surface focusable; a tap then showed a big browser focus rectangle over the
+ * plot, so `.chart-frame` (index.css) removes the outline for the chart internals only.
+ */
 export function ChartFrame({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="img" aria-label={label}>
+    <div role="img" aria-label={label} className="chart-frame">
       {children}
     </div>
   );

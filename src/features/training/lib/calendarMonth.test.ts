@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '../../../db';
-import { monthlyWeekAverages, periodAverage, monthStats, monthStatsText, monthWeekAverage, monthWeekAverageText } from './calendarMonth';
+import { yAxisScale, monthlyWeekAverages, periodAverage, monthStats, monthStatsText, monthWeekAverage, monthWeekAverageText } from './calendarMonth';
 
 const w = (iso: string): Workout => ({ startedAt: new Date(iso) }) as Workout;
 
@@ -126,5 +126,21 @@ describe('periodAverage', () => {
         { year: 2026, month: 9, label: 'okt', average: 2, trainings: 8, partial: false },
       ]),
     ).toBe(1);
+  });
+});
+
+describe('yAxisScale', () => {
+  it('gives headroom above the highest bar', () => {
+    expect(yAxisScale([2.6, 3.0, 1.2]).max).toBe(4);
+    expect(yAxisScale([2.6, 3.0]).ticks).toEqual([0, 1, 2, 3, 4]);
+  });
+  it('is at least 1 and uses 0,5 steps for small values', () => {
+    expect(yAxisScale([]).max).toBe(1);
+    expect(yAxisScale([0, 0]).ticks).toEqual([0, 0.5, 1]);
+    expect(yAxisScale([1.5]).max).toBe(2);
+    expect(yAxisScale([1.5]).ticks).toEqual([0, 0.5, 1, 1.5, 2]);
+  });
+  it('never clips the peak', () => {
+    for (const v of [0.4, 1, 1.7, 2, 3, 5.2, 6, 9.9]) expect(yAxisScale([v]).max).toBeGreaterThan(v);
   });
 });

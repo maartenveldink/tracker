@@ -3,7 +3,7 @@ import { Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer,
 import { Card, CardContent } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { useCompletedWorkoutsQuery } from '../hooks/useProgress';
-import { MONTH_NAMES, monthlyWeekAverages, periodAverage, type MonthlyWeekAverage } from '../lib/calendarMonth';
+import { MONTH_NAMES, monthlyWeekAverages, periodAverage, yAxisScale, type MonthlyWeekAverage } from '../lib/calendarMonth';
 import { ChartFrame, axisTick, tooltipStyles, useChartColors } from './chartTheme';
 
 const PERIODS = [
@@ -28,6 +28,7 @@ export function WeeklyAverageChart() {
 
   const rows = useMemo(() => monthlyWeekAverages(workouts ?? [], months, new Date()), [workouts, months]);
   const overall = useMemo(() => periodAverage(rows), [rows]);
+  const yAxis = useMemo(() => yAxisScale(rows.map(r => r.average)), [rows]);
 
   if (workouts === undefined) return null;
   if (workouts.length === 0) {
@@ -71,7 +72,12 @@ export function WeeklyAverageChart() {
                   axisLine={false}
                   interval={months > 6 ? 1 : 0}
                 />
-                <YAxis tick={axisTick(colors)} tickLine={false} axisLine={false} width={32} allowDecimals />
+                <YAxis tick={axisTick(colors)} tickLine={false} axisLine={false} width={32}
+                  allowDecimals
+                  domain={[0, yAxis.max]}
+                  ticks={yAxis.ticks}
+                  tickFormatter={fmt}
+                />
                 <Tooltip
                   {...tooltipStyles(colors)}
                   isAnimationActive={false}

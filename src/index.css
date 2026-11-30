@@ -22,6 +22,15 @@
     outline-offset: 2px;
   }
 
+  /* Recharts makes its wrapper/surface focusable (accessibilityLayer); no focus rectangle over the plot.
+     The chart has an aria-label (ChartFrame) and an sr-only list carries the values. */
+  .chart-frame .recharts-wrapper,
+  .chart-frame .recharts-surface,
+  .chart-frame .recharts-wrapper *:focus,
+  .chart-frame .recharts-wrapper *:focus-visible {
+    outline: none;
+  }
+
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;
