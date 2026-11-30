@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/dialog';
 import { clearAllData } from '@/features/training/db/seedDemoWorkouts';
 import { AccountCard } from '@/features/auth/AccountCard';
+import { useAuth } from '@/features/auth/AuthContext';
+import { backupStatusLabel, fetchLastServerBackup } from '@/lib/serverBackup';
 import { useSettings, updateSettings } from '@/hooks/useSettings';
 import {
   WEIGHT_STEP_PRESETS,
@@ -176,6 +178,20 @@ export function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importPreview, setImportPreview] = useState<TrackerExport | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const { isAuthed, hasBackend } = useAuth();
+  const [backupLabel, setBackupLabel] = useState<string | null>(null);
+  // Only with a backend and a signed-in user; offline or an old server leaves the line out.
+  useEffect(() => {
+    if (!hasBackend || !isAuthed) {
+      setBackupLabel(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchLastServerBackup().then((r) => {
+      if (!cancelled) setBackupLabel(r ? backupStatusLabel(r.at) : null);
+    });
+    return () => { cancelled = true; };
+  }, [hasBackend, isAuthed]);
 
   useEffect(() => {
     return () => {
@@ -443,6 +459,9 @@ export function SettingsPage() {
             onChange={handleFileSelect}
           />
         </Row>
+        {backupLabel && (
+          <Row label={<span data-testid="server-backup">{backupLabel}</span>} />
+        )}
         <Row
           label={<span className="text-danger">Alle data wissen</span>}
           hint="Verwijdert alle trainingen, schema's, habits en zelfgemaakte oefeningen. Standaard oefeningen worden opnieuw ingeladen; instellingen worden gereset."

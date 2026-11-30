@@ -25,6 +25,7 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
   400 with a Dutch message, superusers skip them), cascade (a workout tombstone or delete removes its links of
   the same owner; errors are logged, never fail the sync) and the daily cron `shareCleanup` (03:17, removes
   links expired more than a day ago; run by hand as superuser with `POST /api/crons/shareCleanup`).
+- `pb_hooks/backup.pb.js`: daily backup + `GET /api/tracker/backup-status`, see "Backup and restore".
 - **Rate limit for `/s/` (set by a human in the admin UI, the app does not):** Settings → Rate limits on, keep
   the defaults and add label `/s/`, 20 requests / 60 s, audience Guest; also set Settings → Trusted proxy to the
   header the reverse proxy sets, or all visitors share one bucket. Review and details: `../docs/review.share-link.md`.
@@ -51,8 +52,33 @@ The host directory outlives deploys; its contents are never replaced by the repo
 Before putting real data on it, verify persistence once: create a record in the admin UI,
 redeploy, check the record is still there.
 
-There is **no automated backup**. The reserve copies are the JSON export in the app
-(Instellingen) and the local IndexedDB copy on each signed-in device.
+## Backup and restore
+
+`pb_hooks/backup.pb.js` makes a daily database backup (cron `trackerBackup`, 03:23 UTC) with
+`$app.createBackup`. PocketBase 0.28 stores it in `<PB_DATA_DIR>/backups`, so in `/data` (persistent);
+no extra setting. Files are named `tracker_backup_YYYYMMDD_HHMMSS.zip`; after a successful backup only
+the newest 14 of those remain (other files in that folder, such as backups made by hand in the Admin UI, are never deleted and pile up until you remove them; rules pure in
+`pb_hooks/lib/backupRules.js`, tests in `test/backupRules.test.js`). A failing backup is only logged
+(`_logs`, Admin UI → Logs); the app keeps running and nothing is pruned. Restarting is harmless: the job
+is re-registered under the same id. Run by hand as superuser: `POST /api/crons/trackerBackup`, or check
+the folder: Admin UI → Settings → Backups. The zip holds the full database and uploads (all users), so
+treat it like the database itself.
+
+The app shows `Laatste server-back-up: <datum>` under Instellingen → Gegevens (signed in only), read from
+`GET /api/tracker/backup-status` (needs a signed-in user, returns only the time, never files or paths).
+
+**Limit:** the backups live next to the database on the same disk, so they protect against corruption and
+mistakes, not against losing the whole `/data` disk. Copy `/data/backups` off the server now and then
+(host path `~/data/tracker/backups`). The other reserve copies are the JSON export in the app and the
+local IndexedDB copy on each signed-in device.
+
+**Restore** (a human does this; it replaces the live data):
+1. Take the zip you want from `/data/backups` (or download it in Admin UI → Settings → Backups).
+2. Easiest: Admin UI → Settings → Backups → ⋯ next to the file → **Restore**; PocketBase restarts on the
+   restored data (if the app does not come back by itself, restart it from the beheerpagina).
+3. By hand (app stopped; first copy the current `/data` somewhere): remove `data.db`, `auxiliary.db`, their `-wal`/`-shm` files and `storage/` from `/data` (keep `backups/`), then unzip the backup into `/data` (it contains
+   `data.db`, `auxiliary.db` and `storage/`), start the app. Migrations then run on the restored database.
+4. Check by logging in: your data is there; the clients pick up the server state on their next sync.
 
 ## First start
 
