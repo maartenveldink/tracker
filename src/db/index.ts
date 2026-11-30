@@ -315,6 +315,10 @@ export interface AppSettings {
    * one. Used by the schema time estimate.
    */
   exerciseTransitionSeconds: number;
+  /** Bar weight in kg for the plate calculator (default 20). Optional: older rows lack it; `useSettings` fills the default. */
+  barWeight?: number;
+  /** Plate sizes (kg, per side) available for the plate calculator (default 25, 20, 15, 10, 5, 2.5, 1.25). */
+  plates?: number[];
   /**
    * Sync metadata. Settings stays a local singleton (id=1) but syncs as one
    * per-user record; `deleted` is not meaningful here so we only track the
