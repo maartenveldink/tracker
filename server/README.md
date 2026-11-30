@@ -26,6 +26,8 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
   the same owner; errors are logged, never fail the sync) and the daily cron `shareCleanup` (03:17, removes
   links expired more than a day ago; run by hand as superuser with `POST /api/crons/shareCleanup`).
 - `pb_hooks/backup.pb.js`: daily backup + `GET /api/tracker/backup-status`, see "Backup and restore".
+- `pb_hooks/reminders.pb.js`: training reminder via Web Push (`/api/tracker/push/*` + cron `trainingReminders`),
+  see "Push reminder".
 - **Rate limit for `/s/` (set by a human in the admin UI, the app does not):** Settings → Rate limits on, keep
   the defaults and add label `/s/`, 20 requests / 60 s, audience Guest; also set Settings → Trusted proxy to the
   header the reverse proxy sets, or all visitors share one bucket. Review and details: `../docs/review.share-link.md`.
@@ -39,6 +41,8 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
 | `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | If both are set, the superuser is created/updated on every start. Set them in the beheerpagina (never in git). |
 | `TRACKER_ALLOW_SIGNUP` | `true` allows registration beyond the first account. Default: closed. |
 | `TRACKER_PUBLIC_URL` | Base URL for the share page's `og:url`/`og:image` (never taken from the `Host` header). Default `https://tracker.app.maartenveldink.nl`. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | **Secrets.** Key pair for the push reminder (base64url, see "Push reminder"). Not set, malformed or not a pair = push is off (the app says so), nothing crashes. Set them in the beheerpagina (never in git). |
+| `VAPID_SUBJECT` | Optional contact for the push services (`mailto:` or `https://`). Default `TRACKER_PUBLIC_URL`, else the production URL. |
 
 ## Persistence (important)
 
@@ -80,6 +84,39 @@ local IndexedDB copy on each signed-in device.
    `data.db`, `auxiliary.db` and `storage/`), start the app. Migrations then run on the restored database.
 4. Check by logging in: your data is there; the clients pick up the server state on their next sync.
 
+## Push reminder
+
+Training reminder as a real notification while the app is closed (TODO 4b, `../docs/plan.web-push.md`).
+The push has **no payload**: the service worker (`public/push-sw.js`) always shows "Tijd om te trainen";
+no training data, names or e-mail travel through the push services. The server only signs the VAPID JWT
+(ES256 in plain JS, `pb_hooks/lib/webPush.js`, ~40 ms per push in the JSVM).
+
+- Collection `push_subscriptions` (`1764500000_add_push_subscriptions.js`): `user` (cascade on account
+  delete), `endpoint`, `utcOffsets` (the device's UTC offsets for the coming year: the JSVM has no time
+  zones), `lastRemindedOn`. Owner-only list/view/delete; create/update superusers only, the app writes via
+  `POST /api/tracker/push/subscribe` / `unsubscribe` (signed in; endpoint must be a known push service:
+  `fcm.googleapis.com`, `*.push.services.mozilla.com`, `web.push.apple.com`/`*.push.apple.com`, `*.notify.windows.com`) and reads the key via `GET /api/tracker/push/config` (`publicKey: null` = off).
+- Cron `trainingReminders` (every minute): per subscription, the rule of the app (`lib/reminderRules.js`,
+  mirror of `src/features/training/lib/reminders.ts`): reminder on, chosen weekday, local time passed, no
+  completed training today, not yet pushed today. One attempt per device per day (the day is stored before sending); 404/410 = the row is
+  removed; other failures are logged with record id + status only. Run by hand: `POST /api/crons/trainingReminders`.
+
+**Turning it on (a human):**
+
+1. `node scripts/generate-vapid-keys.mjs` (prints both values; keep them, never commit them).
+2. Beheerpagina: set the secrets `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`,
+   e.g. `mailto:you@example.org`), then deploy/restart.
+3. Test: in the app (installed PWA, signed in) Instellingen → Herinnering → Trainingsherinnering on →
+   "Pushmelding op dit apparaat" on. Set "Vanaf" to a minute from now on today's weekday, close the app,
+   wait up to a minute: "Tracker · Tijd om te trainen". Tapping it opens the app. Not on a day you already
+   trained (finished workout). For a second test the same day: Admin UI → `push_subscriptions` → empty
+   `lastRemindedOn`. Logs: `push reminder …` lines.
+
+A new key pair makes every existing subscription useless; the app resubscribes with the new key on its next
+start. Until then the push services refuse the old rows (usually 401/403): that is logged once a day per row and
+the row stays (it is not "gone"); remove such rows in the Admin UI if a device never comes back. `VAPID_SUBJECT`
+must start with `mailto:` or `https://`, otherwise the default is used. On an iPhone push only works from the app on the home screen (iOS 16.4+).
+
 ## First start
 
 1. Deploy (see "Deploy (productie)" in `../CLAUDE.md`).
@@ -111,6 +148,9 @@ collection: `@request.auth.id != '' && user = @request.auth.id`.
 `shared_workouts` (public share links, `1764400000_add_shared_workouts.js`) is different: an `owner`
 relation, owner-only list/view/create/delete, no update (superusers only), and no public rule (the page
 `/s/{token}` reads it in a hook). Contract: `../docs/shared-workout-format.md`, section 3.
+
+`push_subscriptions` (push reminder, `1764500000_add_push_subscriptions.js`): `user` relation, owner-only
+list/view/delete, create/update via the hook routes only. See "Push reminder".
 
 ## Changing the schema later
 

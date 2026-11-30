@@ -50,6 +50,9 @@ export default defineConfig({
         // Never let the SW navigation fallback intercept PocketBase API calls
         // (network or offline sync), the admin UI or the public share page /s/<token>.
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
+        // Push reminder (TODO 4b): `push` + `notificationclick` handlers, kept in a plain
+        // script next to the generated SW so precache and the denylist above stay as they are.
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

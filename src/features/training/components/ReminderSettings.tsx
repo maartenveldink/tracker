@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { updateSettings, useSettings } from '@/hooks/useSettings';
 import { notificationPermission, requestNotificationPermission, type NotifyPermission } from '@/lib/localNotification';
+import { backendConfigured } from '@/lib/pb';
+import { isPushReminderOn } from '@/lib/reminderStorage';
+import { disablePush, enablePush, getPushState, type EnableResult, type PushState } from '@/lib/pushSubscription';
 
 const WEEKDAYS = [
   { index: 0, short: 'ma', long: 'maandag' },
@@ -16,17 +19,79 @@ const WEEKDAYS = [
   { index: 6, short: 'zo', long: 'zondag' },
 ];
 
-/** Settings rows for the local training reminder (see `lib/reminders.ts`). */
+const PUSH_HINT: Record<PushState, string> = {
+  on: 'Je krijgt een melding "Tijd om te trainen", ook als de app dicht is. Er gaan geen trainingsgegevens mee.',
+  off: 'Een melding "Tijd om te trainen", ook als de app dicht is. Er gaan geen trainingsgegevens mee.',
+  unsupported: 'Dit apparaat of deze browser ondersteunt geen pushmeldingen (op een iPhone alleen vanuit de app op het beginscherm).',
+  unavailable: 'Pushmeldingen zijn niet beschikbaar op deze server.',
+  offline: 'Pushmeldingen instellen kan alleen online en ingelogd.',
+};
+
+const ENABLE_ERROR: Partial<Record<EnableResult, string>> = {
+  denied: 'Meldingen zijn geblokkeerd in je browser: sta ze toe en probeer het opnieuw.',
+  failed: 'Aanzetten is mislukt. Probeer het later opnieuw.',
+};
+
+/** Settings rows for the training reminder: local (4a, see `lib/reminders.ts`) + push per device (4b). */
 export function ReminderSettings() {
   const settings = useSettings();
   const [permission, setPermission] = useState<NotifyPermission>(() => notificationPermission());
   const enabled = settings.reminderEnabled === true;
   const days = settings.reminderDays ?? [];
+  const hasBackend = backendConfigured();
+  // null while checking.
+  const [push, setPush] = useState<PushState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+
+  // Checked on open and again when the device comes back online.
+  const [check, setCheck] = useState(0);
+  useEffect(() => {
+    if (!hasBackend || !enabled) return;
+    let alive = true;
+    void getPushState().then((state) => {
+      if (alive) setPush(state);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [hasBackend, enabled, check]);
+  useEffect(() => {
+    if (push !== 'offline') return;
+    const retry = () => setCheck((n) => n + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [push]);
+  // Offline the server state is unknown, but a device that had push on can still switch it off.
+  const pushOn = push === 'on' || (push === 'offline' && isPushReminderOn());
 
   async function toggle(on: boolean) {
     await updateSettings({ reminderEnabled: on });
     // Ask only now, on the user's own switch.
     if (on) setPermission(await requestNotificationPermission());
+    // Off keeps the push subscription: the server reads the synced setting and stops
+    // pushing; turning the reminder back on brings push back on every device.
+  }
+
+  async function togglePush(on: boolean) {
+    setPushBusy(true);
+    setPushError(null);
+    try {
+      if (on) {
+        const result = await enablePush();
+        setPermission(notificationPermission());
+        if (result === 'on' || result === 'unsupported' || result === 'unavailable' || result === 'offline') {
+          setPush(result);
+        } else {
+          setPushError(ENABLE_ERROR[result] ?? null);
+        }
+      } else {
+        await disablePush();
+        setPush(push === 'offline' ? 'offline' : 'off');
+      }
+    } finally {
+      setPushBusy(false);
+    }
   }
 
   return (
@@ -37,7 +102,11 @@ export function ReminderSettings() {
             Trainingsherinnering
           </Label>
           <p id="reminder-hint" className="text-caption text-muted">
-            Let op: de herinnering verschijnt alleen als je de app opent, niet op de achtergrond.
+            {pushOn
+              ? 'Op dit apparaat komt de herinnering ook als de app dicht is.'
+              : hasBackend
+                ? 'Zonder pushmelding verschijnt de herinnering alleen als je de app opent.'
+                : 'Let op: de herinnering verschijnt alleen als je de app opent, niet op de achtergrond.'}
           </p>
         </div>
         <Switch
@@ -93,6 +162,27 @@ export function ReminderSettings() {
               className="h-touch w-32 text-base"
             />
           </div>
+
+          {hasBackend && (
+            <div className="flex min-h-14 items-center justify-between gap-3 py-2" data-testid="reminder-push">
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="reminder-push" className="cursor-pointer text-body font-normal">
+                  Pushmelding op dit apparaat
+                </Label>
+                <p id="reminder-push-hint" className="text-caption text-muted" aria-live="polite">
+                  {push === null ? 'Controleren…' : PUSH_HINT[push]}
+                  {pushError && <span className="block text-danger">{pushError}</span>}
+                </p>
+              </div>
+              <Switch
+                id="reminder-push"
+                aria-describedby="reminder-push-hint"
+                checked={pushOn}
+                disabled={pushBusy || (!pushOn && push !== 'off')}
+                onCheckedChange={(checked) => void togglePush(checked)}
+              />
+            </div>
+          )}
 
           <p className="text-caption text-muted" data-testid="reminder-permission">
             {permission === 'granted' && 'Meldingen staan aan: je krijgt ook een melding als je de app opent.'}
