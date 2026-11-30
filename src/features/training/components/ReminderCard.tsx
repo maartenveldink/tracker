@@ -12,14 +12,15 @@ import { reminderMessage, shouldRemind } from '../lib/reminders';
 import { useSettingsState } from '@/hooks/useSettings';
 import { toISODate } from '@/lib/dateUtils';
 import { markRemindedToday, wasRemindedToday } from '@/lib/reminderStorage';
+import { isPushReminderActive } from '@/lib/pushSubscription';
 import { showLocalNotification } from '@/lib/localNotification';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
 /**
- * In-app training reminder (item 4a, no push server): when the app is opened and
- * `shouldRemind` says it is due, shows this card and a local notification (if
- * permitted), once per day. "Reminded today" is device-local, see
+ * In-app training reminder (item 4a): when the app is opened and `shouldRemind`
+ * says it is due, shows this card and a local notification (if permitted, and not
+ * when this device has the push reminder of 4b on), once per day. "Reminded today" is device-local, see
  * `lib/reminderStorage.ts`. Closing the card keeps it gone for today.
  */
 export function ReminderCard() {
@@ -77,7 +78,8 @@ export function ReminderCard() {
     if (!due) return;
     markRemindedToday(now);
     setOpenFor(todayKey);
-    void showLocalNotification('Tracker', reminderMessage(info.title, info.openHabitsCount));
+    // With push on this device the server sends the notification; the card is enough here.
+    if (!isPushReminderActive()) void showLocalNotification('Tracker', reminderMessage(info.title, info.openHabitsCount));
   }, [info, openFor, todayKey, now, settings.reminderEnabled, settings.reminderDays, settings.reminderTime]);
 
   // Hide again once a training was logged meanwhile.

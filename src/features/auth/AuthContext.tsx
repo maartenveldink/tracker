@@ -3,6 +3,7 @@ import { pb, hasStoredIdentity, backendConfigured } from '@/lib/pb';
 import { resetSyncCursors, syncNow } from '@/lib/sync';
 import { reloginWithPassword, reloginWithGoogle } from '@/lib/session';
 import { clearAllData } from '@/features/training/db/seedDemoWorkouts';
+import { disablePush, refreshPushSubscription } from '@/lib/pushSubscription';
 
 /**
  * Three modes:
@@ -62,6 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [username, setUsername] = useState<string | null>(readUsername());
 
   useEffect(() => {
+    // Push reminder (4b): refresh the subscription (offset table, account) once per start.
+    if (computeMode() === 'authed') void refreshPushSubscription();
+  }, []);
+
+  useEffect(() => {
     // Keep React state in step with the SDK's auth store (login/logout/refresh).
     return pb.authStore.onChange(() => {
       setMode(computeMode());
@@ -106,6 +112,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout(): Promise<void> {
+    // Stop this browser's push reminder while the session can still remove the server row
+    // (the next account on this browser must not get it). Best effort; the server call has a
+    // timeout, so logout never hangs on it.
+    await disablePush().catch(() => undefined);
     pb.authStore.clear();
     resetSyncCursors();
     localStorage.removeItem(LOCAL_ONLY_KEY);
