@@ -82,4 +82,27 @@ test.describe('Progress & history', () => {
 
     await expect(page.getByText('Nog geen gewicht gelogd', { exact: false })).toHaveCount(0);
   });
+
+  test('the exercise history shows the rep records table after two sessions', async ({
+    schemaEditor,
+    startWorkout,
+    workout,
+    progress,
+    page,
+  }) => {
+    await logOneWorkout(schemaEditor, startWorkout, workout, 'E2E RepRecords schema');
+    await startWorkout.goto();
+    await startWorkout.start('E2E RepRecords schema');
+    await workout.completeActiveSet(70, 5);
+    await workout.finish();
+
+    await progress.goto();
+    await progress.openExercise(A);
+    const table = page.getByTestId('rep-records');
+    await expect(table).toBeVisible();
+    // 60 x 10 counts for 1..10 reps; 70 x 5 is heavier for 1, 3 and 5 reps.
+    await expect(table.getByRole('row', { name: /^5×.*70 kg/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /^10×.*60 kg/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /^8×.*60 kg/ })).toBeVisible();
+  });
 });

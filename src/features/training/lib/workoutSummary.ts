@@ -3,6 +3,7 @@ import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
 import { compareSessions, weightedLines, type SessionComparison } from './celebration';
 import { workoutVolume } from './metrics';
 import { isCompletedSet, isWeightedSet } from './sets';
+import { newRepRecords, type NewRepRecord } from './repRecords';
 
 /**
  * Derived values for the workout summary ("wat heb ik vandaag bereikt, en hoe
@@ -30,6 +31,8 @@ export interface ExerciseResult {
   best1RM: number;
   /** Best estimated 1RM over all earlier sessions; null when never done with weight. */
   previousBest1RM: number | null;
+  /** Rep records (best weight for N reps) set today; see `newRepRecords`. */
+  repRecords: NewRepRecord[];
 }
 
 export interface WorkoutSummaryData {
@@ -43,6 +46,8 @@ export interface WorkoutSummaryData {
   /** Exercises better than last time (PRs included when their average went up too). */
   improvedCount: number;
   prCount: number;
+  /** Exercises with at least one new rep record. */
+  repRecordCount: number;
 }
 
 const byNewest = (a: Workout, b: Workout) => b.startedAt.getTime() - a.startedAt.getTime();
@@ -80,6 +85,7 @@ export function summarizeWorkout(
   formula: OneRMFormula,
 ): WorkoutSummaryData {
   const earlier = earlierWorkouts(workout, history);
+  const repHits = newRepRecords(earlier, workout);
 
   const exercises: ExerciseResult[] = workout.exercises.map((we, index) => {
     const today = weightedLines(we.sets);
@@ -106,6 +112,7 @@ export function summarizeWorkout(
       isPR: previousBest > 0 && best1RM > previousBest,
       best1RM,
       previousBest1RM: previousBest > 0 ? previousBest : null,
+      repRecords: repHits.filter(r => r.exerciseId === we.exerciseId),
     };
   });
 
@@ -119,6 +126,7 @@ export function summarizeWorkout(
     comparableCount: exercises.filter(e => e.comparison !== null).length,
     improvedCount: exercises.filter(e => e.improved).length,
     prCount: exercises.filter(e => e.isPR).length,
+    repRecordCount: exercises.filter(e => e.repRecords.length > 0).length,
   };
 }
 
@@ -128,7 +136,7 @@ export function summarizeWorkout(
  * (or a bigger volume through extra sets) is acknowledged warmly, not with fireworks.
  */
 export function hasSomethingToCelebrate(s: WorkoutSummaryData): boolean {
-  return s.improvedCount > 0 || s.prCount > 0;
+  return s.improvedCount > 0 || s.prCount > 0 || s.repRecordCount > 0;
 }
 
 export interface SummaryHeadline {
@@ -142,6 +150,9 @@ export function summaryHeadline(s: WorkoutSummaryData): SummaryHeadline {
   if (hasSomethingToCelebrate(s)) {
     const parts: string[] = [];
     if (s.prCount > 0) parts.push(`${s.prCount} ${s.prCount === 1 ? 'persoonlijk record' : 'persoonlijke records'}`);
+    if (s.repRecordCount > 0) {
+      parts.push(`${s.repRecordCount} ${s.repRecordCount === 1 ? 'nieuw reprecord' : 'nieuwe reprecords'}`);
+    }
     if (s.improvedCount > 0) {
       parts.push(
         `${s.improvedCount} van ${s.comparableCount} ${s.comparableCount === 1 ? 'oefening' : 'oefeningen'} beter dan vorige keer`,

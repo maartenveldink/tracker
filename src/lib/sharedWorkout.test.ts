@@ -80,6 +80,7 @@ function result(index: number, exerciseId: string, extra: Partial<ExerciseResult
     isPR: false,
     best1RM: 0,
     previousBest1RM: null,
+    repRecords: [],
     ...extra,
   };
 }
@@ -120,6 +121,7 @@ function exampleInput(): BuildInput {
     comparableCount: 4,
     improvedCount: 2,
     prCount: 1,
+    repRecordCount: 0,
   };
   const names: Record<string, string> = {
     squat: 'Squat',
@@ -379,6 +381,16 @@ describe('buildSharedWorkoutPayload', () => {
     expect(payload.highlights.improved[0]!.repsDelta).toBeUndefined();
     expect(payload.exercises[0]!.avg1RMDeltaKg).toBe(0);
     expect(isSharedWorkoutPayload(payload)).toBe(true);
+  });
+});
+
+describe('rep records and the share link', () => {
+  it('a rep-record-only training keeps the honest headline in the payload', () => {
+    const base = exampleInput();
+    const input = { ...base, summary: { ...base.summary, prCount: 0, improvedCount: 0, repRecordCount: 1 } };
+    const p = buildSharedWorkoutPayload(input);
+    expect(p.headline.celebrate).toBe(false);
+    expect(p.headline.title).toBe('Training voltooid');
   });
 });
 
