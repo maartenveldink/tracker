@@ -59,7 +59,7 @@ src/
   pages/          # Top-level (non-feature) pages
     DashboardPage.tsx # Home landing: streak, week stats, recent PRs, quick weigh-in, resume
     SettingsPage.tsx  # Settings (1RM formula, muscle detail, workout density, weight steps, rest timer + defaults, data tools)
-  lib/            # Cross-cutting utils (dateUtils, exportData, importData, share, utils)
+  lib/            # Cross-cutting utils (dateUtils, exportData, importData, share (text/clipboard + svg->png for charts), sharedWorkout (build the share-link payload), shareLink (create/list/revoke share links via PocketBase), swNavigation (service-worker navigate denylist incl. `/s/`), utils)
   features/
     training/     # Exercises, schemas, live workout, progress & metrics — the whole app
       db/         # seed (25 default exercises: muscles + laterality + movement type), demo data
@@ -102,6 +102,7 @@ src/
 - **Habits** (`docs/plan.habit-tracker.md`, `docs/requirements.habit-tracker.md`): daily habits (on/off or counter) with flexible schedules (daily, every x days, weekdays, month days), streaks, heatmap, own tab (`/habits`) and a "today" card on the Dashboard. Tables `habits`/`habitLogs` (DB v16).
 - **AI-coach** (`docs/plan.ai-coach.md`): step 1 readable schema JSON + import screen; step 2 "Kopieer voor AI" on the schema detail (`coachSummary` + `coachPrompt`, no raw sets, relative weeks) — copy/paste into an AI chat, answer pasted back via the import screen. Step 3 (direct Anthropic API call with a local API key) was built and then removed again; it is in git history (PR #3, `cb9f719`). Step 4 (reminder card) is not built.
 - **Import/export**: JSON import revives `Date` fields and, in merge mode, remaps `schemaId`/`exerciseId`.
+- **Training delen via deellink** (`docs/shared-workout-format.md` = contract, `docs/review.share-link.md` = security/privacy review): "Training delen" on the summary (`WorkoutShareSheet`) makes a **public link** `/s/<token>` (128-bit client-generated token) to a server-rendered HTML page with the summary; no login, Open Graph preview, `noindex`. A link is a **frozen snapshot** (`SharedWorkoutPayload` v1 from `lib/sharedWorkout.ts`, whitelist only: no user id/e-mail/notes/body weight/ids), valid 1–90 days (default 7, choices 1/3/7/14/30), revocable, max 50 active links per user. Server side (`server/`): collection `shared_workouts` (migration `1764400000_add_shared_workouts.js`, owner-only API rules, no public rules), create checks + cascade on workout delete/tombstone + daily cleanup cron (`pb_hooks/shareMaintenance.pb.js`, pure rules in `pb_hooks/lib/shareRules.js`), the public route (`pb_hooks/share.pb.js`, rendering in `pb_hooks/lib/sharePage.js`, all user text HTML-escaped, strict CSP). Hook libs are CommonJS and unit-tested in Node via `server/test/` (`loadHookLib.js`, included by `vitest.config.ts`). Without a backend (or offline / not logged in) the link action is disabled and the text share remains; sharing as an image was removed. The service worker must never answer `/s/…` with the app shell (`lib/swNavigation.ts`). `TRACKER_PUBLIC_URL` (optional, default `https://tracker.app.maartenveldink.nl`) sets the base URL in `og:url`. After a deploy a human must turn on PocketBase **rate limits** (a rule for `/s/`) and check **Trusted proxy** (see `server/README.md`).
 
 ## Redesign (design handoff)
 
@@ -240,6 +241,10 @@ beheerpagina: `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` (optioneel `TRACKER_ALLOW_SI
 **`/data` is het enige persistente pad op de server en bevat de database; het wordt alleen gekoppeld als de repo `data/.gitkeep` bevat (niet verwijderen)**, anders wist elke deploy de database; zie
 `server/README.md`. Er is geen automatische back-up (JSON-export in de app + lokale kopieën).
 Plan en requirements: `docs/plan.server-persistence.md`, `docs/requirements.server-persistence.md`.
+Migraties in `server/pb_migrations/` draaien bij de eerstvolgende start op de **live** database: houd ze
+additief en idempotent. De image-build op de productieserver faalde twee keer met `no space left on device`
+(podman-opslag van de apps-gebruiker vol; de oude versie blijft dan live): dat is geen codefout, een mens
+ruimt op (`podman system prune`) en daarna opnieuw deployen.
 
 ## Removed modules
 
