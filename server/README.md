@@ -60,6 +60,12 @@ There is **no automated backup**. The reserve copies are the JSON export in the 
 2. Open `https://<app-domain>/`, register your account (username + password). That is
    the only account that can register itself; sign-up is closed afterwards.
 3. Admin UI: `https://<app-domain>/_/` (superuser from the env above).
+4. **Token duration (a human sets this, the app does not):** Admin UI → Collections → `users` →
+   ⚙ (Edit collection) → Options → Tokens → **Auth duration**, advice `7776000` s (90 days; the
+   PocketBase default is 14 days). The app extends a still-valid token once fewer than 7 days are
+   left (at start and on every sync), so an active user never runs into an expired session; only
+   after a long time without opening the app does it show "Sessie verlopen" with "Opnieuw
+   inloggen" (keeps local data). Keep it above 7 days, or the app refreshes at most every 10 min.
 
 ## Local test
 

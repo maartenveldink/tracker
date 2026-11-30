@@ -3,6 +3,8 @@ import { ClientResponseError } from 'pocketbase';
 import { db } from '@/db/index';
 import { pb, currentUserId, hasStoredIdentity } from '@/lib/pb';
 import { setSyncState } from './status';
+import { ensureSession, isSessionRefused, markSessionRefused, verifySessionAfterRejection } from '@/lib/session';
+import { countUnsyncedRows } from './logoutRisk';
 import { COLLECTION_TABLE, DATE_FIELDS, reviveDateFields } from './dates';
 
 /**
@@ -226,6 +228,11 @@ let queued = false;
 /** Push then pull every collection once. Safe to call frequently. */
 export async function syncNow(): Promise<void> {
   if (!hasStoredIdentity()) return;
+  // Known refused token: stay "Sessie verlopen" (also offline), no request, no flicker.
+  if (isSessionRefused()) {
+    setSyncState('session-expired');
+    return;
+  }
   if (!navigator.onLine) {
     setSyncState('offline');
     return;
@@ -237,16 +244,12 @@ export async function syncNow(): Promise<void> {
   running = true;
   setSyncState('syncing');
   try {
-    // Opportunistically refresh the auth token; ignore failure (stay usable).
-    if (!pb.authStore.isValid) {
-      try {
-        await pb.collection('users').authRefresh();
-      } catch {
-        // Token can't be refreshed (offline/expired). Leave the app usable but
-        // don't attempt authed calls this tick.
-        setSyncState('offline');
-        return;
-      }
+    // Extend a token that expires soon; stop this tick when the session can't
+    // be used (offline → wait, refused → "Sessie verlopen", log in again).
+    const session = await ensureSession();
+    if (session !== 'ok') {
+      setSyncState(session);
+      return;
     }
     const userId = currentUserId();
     if (!userId) return;
@@ -259,6 +262,17 @@ export async function syncNow(): Promise<void> {
   } catch (err) {
     if (err instanceof ClientResponseError && (err.status === 0 || err.isAbort)) {
       setSyncState('offline');
+    } else if (err instanceof ClientResponseError && err.status === 401) {
+      // The server no longer accepts this token (e.g. password changed elsewhere).
+      markSessionRefused();
+      setSyncState('session-expired');
+    } else if (
+      err instanceof ClientResponseError &&
+      (err.status === 400 || err.status === 403 || err.status === 404) &&
+      (await verifySessionAfterRejection()) === 'session-expired'
+    ) {
+      // A revoked token looks valid locally; PocketBase answers it as a guest.
+      setSyncState('session-expired');
     } else {
       console.error('[sync] failed:', err);
       setSyncState('error');
@@ -313,6 +327,15 @@ export function startSync(): () => void {
     if (intervalTimer) clearInterval(intervalTimer);
     if (debounceTimer) clearTimeout(debounceTimer);
   };
+}
+
+/** Rows that are changed locally but not on the server yet (incl. settings). */
+export async function countUnsyncedChanges(): Promise<number> {
+  let total = 0;
+  for (const { table } of TABLES) total += countUnsyncedRows(await table.where('dirty').equals(1).toArray());
+  const settings = (await db.settings.get(1)) as LocalSettings | undefined;
+  if (settings?.dirty === 1) total += 1;
+  return total;
 }
 
 /** Clears sync cursors (used on logout so the next account starts fresh). */

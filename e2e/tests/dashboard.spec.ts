@@ -25,4 +25,10 @@ test.describe('Dashboard', () => {
     await dashboard.resumeButton.click();
     await expect(page).toHaveURL(/\/workout\/[^\/]+$/);
   });
+
+  test('shows no session-expired notice without a backend', async ({ dashboard, page }) => {
+    await dashboard.goto();
+    await expect(page.getByRole('heading', { name: 'Vandaag' })).toBeVisible();
+    await expect(page.getByTestId('session-expired-banner')).toHaveCount(0);
+  });
 });

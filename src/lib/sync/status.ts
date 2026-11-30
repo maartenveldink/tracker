@@ -3,8 +3,10 @@ import { useSyncExternalStore } from 'react';
 /**
  * Tiny observable for the current sync state, surfaced in the UI (requirement
  * D-07). Deliberately framework-light: a value + listener set.
+ * `session-expired`: the server refused the token (it can no longer be
+ * refreshed); only logging in again helps. `offline`: no network, just wait.
  */
-export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'session-expired' | 'error';
 
 let state: SyncState = 'idle';
 let lastSyncedAt: number | null = null;
