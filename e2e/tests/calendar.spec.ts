@@ -160,6 +160,39 @@ test.describe('Training calendar', () => {
   });
 });
 
+test.describe('Month overview from Home', () => {
+  test.beforeEach(async ({ page }) => {
+    await fixDate(page, '2026-11-07T12:00:00');
+  });
+
+  test('the Deze week card opens /kalender with the trained days marked', async ({ dashboard, progress, page }) => {
+    await dashboard.goto();
+    await seedTraining(page, { workouts: [workout(0), workout(2), workout(2.1)] });
+    await dashboard.goto();
+
+    await expect(dashboard.weekCard).toHaveAccessibleName('Deze week, 3 sessies. Open kalender');
+    await dashboard.weekCard.click();
+
+    await expect(page).toHaveURL(/\/kalender$/);
+    await expect(progress.calendarMonth).toHaveText('november 2026');
+    await expect(page.getByTestId('calendar-stats')).toContainText('3 trainingen in november');
+    await expect(page.getByTestId('calendar-stats')).toContainText('2 dagen getraind');
+    await expect(progress.calendarDay('7 november')).toHaveAccessibleName('7 november, 1 training');
+    await expect(progress.calendarDay('5 november')).toHaveAccessibleName('5 november, 2 trainingen');
+
+    // Summary from a day, then Sluiten returns to the calendar.
+    await progress.calendarDay('7 november').click();
+    await progress.calendarDetails.getByRole('link').click();
+    await expect(page).toHaveURL(/\/summary$/);
+    await page.getByRole('button', { name: 'Sluiten' }).click();
+    await expect(page).toHaveURL(/\/kalender$/);
+
+    await page.getByRole('button', { name: 'Terug' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Vandaag' })).toBeVisible();
+  });
+});
+
 test.describe('Training calendar month grid', () => {
   test('rolls over the year boundary', async ({ progress, page }) => {
     await fixDate(page, '2027-01-05T12:00:00');

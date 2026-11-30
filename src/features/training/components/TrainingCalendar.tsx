@@ -3,8 +3,11 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, Dumbbell, Weight } from 'lucide-react';
 import { useCompletedWorkouts } from '../hooks/useProgress';
 import { localDateKey, workoutVolume } from '../lib/metrics';
+import { currentConsistency, averageText, streakText } from '../lib/consistency';
 import {
   MONTH_NAMES,
+  monthStats,
+  monthStatsText,
   buildMonthGrid,
   formatDayLabel,
   shiftMonth,
@@ -31,8 +34,15 @@ function trainingLabel(count: number): string {
   return count === 0 ? 'geen training' : count === 1 ? '1 training' : `${count} trainingen`;
 }
 
+interface TrainingCalendarProps {
+  /** Where "Sluiten" on the summary returns to. */
+  from?: string;
+  /** Show the month statistics (+ consistency) above the grid (the /kalender page). */
+  showStats?: boolean;
+}
+
 /** Month calendar of completed workouts; tap a day to see that day's sessions. */
-export function TrainingCalendar() {
+export function TrainingCalendar({ from = '/progress?tab=overview', showStats = false }: TrainingCalendarProps) {
   const workouts = useCompletedWorkouts();
   const byDay = useMemo(() => workoutsByDay(workouts), [workouts]);
   const [view, setView] = useState<MonthRef>(currentMonth);
@@ -49,12 +59,26 @@ export function TrainingCalendar() {
     setSelected(null);
   }
 
+  const stats = useMemo(() => monthStatsText(monthStats(workouts, view), view.month), [workouts, view]);
+  const consistency = useMemo(() => currentConsistency(workouts), [workouts]);
+
   const selectedSessions = selected ? (byDay.get(selected) ?? []) : [];
 
   return (
     <div className="px-4 py-3 space-y-3">
+      {showStats && (
+        <div data-testid="calendar-stats">
+          <p className="text-body-lg font-semibold">{stats.trainings}</p>
+          <p className="text-small text-muted">{stats.days}</p>
+          {consistency.avgPerWeek > 0 && (
+            <p className="mt-1 text-caption text-muted">
+              {streakText(consistency.streakWeeks)} · {averageText(consistency)}
+            </p>
+          )}
+        </div>
+      )}
       <Card>
-        <CardContent className="p-3" role="group" aria-label="Trainingskalender">
+        <CardContent className="p-2" role="group" aria-label="Trainingskalender">
           <div className="flex items-center justify-between mb-2">
             <Button
               variant="ghost"
@@ -96,7 +120,7 @@ export function TrainingCalendar() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center">
+          <div className="grid grid-cols-7 gap-y-1 text-center">
             {WEEKDAY_LABELS.map(l => (
               <span key={l} aria-hidden="true" className="text-nav text-muted-foreground pb-1">
                 {l}
@@ -115,20 +139,23 @@ export function TrainingCalendar() {
                   aria-pressed={isSelected}
                   aria-current={isToday ? 'date' : undefined}
                   onClick={() => setSelected(isSelected ? null : cell.key)}
-                  className={cn(
-                    'relative flex aspect-square items-center justify-center rounded-md text-caption',
-                    count > 0
-                      ? 'bg-primary/40 font-medium text-foreground'
-                      : 'text-muted-foreground',
-                    isToday && 'border border-foreground/60',
-                    isSelected && 'ring-2 ring-primary',
-                  )}
+                  className="relative flex h-touch items-center justify-center rounded-md text-caption"
                 >
-                  {cell.day}
+                  <span
+                    className={cn(
+                      'flex h-9 w-9 items-center justify-center rounded-full',
+                      count > 0 ? 'bg-accent font-bold text-on-accent' : 'text-muted',
+                      isToday && 'border-2 border-accent',
+                      isToday && count > 0 && 'border-foreground/60',
+                      isSelected && 'ring-2 ring-offset-2 ring-offset-card ring-foreground',
+                    )}
+                  >
+                    {cell.day}
+                  </span>
                   {count > 1 && (
                     <span
                       aria-hidden="true"
-                      className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] leading-none text-primary-foreground"
+                      className="absolute right-1 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-card px-0.5 text-[10px] font-bold leading-none text-accent ring-1 ring-accent"
                     >
                       {count}
                     </span>
@@ -156,7 +183,7 @@ export function TrainingCalendar() {
               <Link
                 key={w.id}
                 to={`/workout/${w.id}/summary`}
-                state={{ from: '/progress?tab=overview' }}
+                state={{ from }}
                 className="block"
               >
                 <Card className="shadow-none">

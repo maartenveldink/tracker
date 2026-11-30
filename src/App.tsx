@@ -25,6 +25,7 @@ import { HabitsPage } from './features/habits/pages/HabitsPage';
 import { HabitFormPage } from './features/habits/pages/HabitFormPage';
 import { HabitDetailPage } from './features/habits/pages/HabitDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { CalendarPage } from './features/training/pages/CalendarPage';
 import { DashboardPage } from './pages/DashboardPage';
 
 // Progress is lazy-loaded so recharts stays out of the initial bundle.
@@ -72,6 +73,7 @@ export function App() {
           <Route path="/habits/new" element={<HabitFormPage />} />
           <Route path="/habits/:id" element={<HabitDetailPage />} />
           <Route path="/habits/:id/edit" element={<HabitFormPage />} />
+          <Route path="/kalender" element={<CalendarPage />} />
           <Route path="/progress" element={<ProgressPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/start" replace />} />
