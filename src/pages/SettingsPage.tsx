@@ -20,6 +20,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { backupStatusLabel, fetchLastServerBackup } from '@/lib/serverBackup';
 import { useSettings, updateSettings } from '@/hooks/useSettings';
 import { cn } from '@/lib/utils';
+import { ReminderSettings } from '@/features/training/components/ReminderSettings';
 import { DEFAULT_BAR_WEIGHT } from '@/features/training/lib/plates';
 import {
   WEIGHT_STEP_PRESETS,
@@ -499,6 +500,11 @@ export function SettingsPage() {
             onChange={(exerciseTransitionSeconds) => void updateSettings({ exerciseTransitionSeconds })}
           />
         </Row>
+      </Section>
+
+      {/* Group "Herinnering" (local, 4a) */}
+      <Section title="Herinnering">
+        <ReminderSettings />
       </Section>
 
       {/* Group "Gegevens" */}
