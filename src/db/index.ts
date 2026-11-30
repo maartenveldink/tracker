@@ -195,6 +195,12 @@ export interface WorkoutSet {
    * alternate 'left'/'right'. Undefined for bilateral exercises (single set).
    */
   side?: 'left' | 'right';
+  /**
+   * A warm-up set (front of the set list, bilateral exercises only): it is
+   * logged like any set but never counts as a set, volume, 1RM, PR, "better
+   * than last time" or previous-session reference. Absent = a working set.
+   */
+  warmup?: boolean;
 }
 
 export interface WorkoutExercise {

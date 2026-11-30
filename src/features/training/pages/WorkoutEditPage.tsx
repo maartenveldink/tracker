@@ -4,6 +4,7 @@ import { useWorkout, updateWorkout } from '../hooks/useWorkout';
 import { useExercises, useExerciseLookup } from '../hooks/useExercises';
 import { formatReps } from '../lib/reps';
 import { removeSetAt } from '../lib/sets';
+import { workingIndex } from '../lib/warmup';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -329,7 +330,7 @@ export function WorkoutEditPage() {
                     {nameOf(workoutExercise.exerciseId)}
                   </h3>
                   <span className="text-caption text-muted">
-                    {workoutExercise.sets.length} sets
+                    {workoutExercise.sets.filter(s => !s.warmup).length} sets
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -409,7 +410,8 @@ export function WorkoutEditPage() {
                         )}
                       >
                         <span className="text-caption text-muted text-center">
-                          {set.setNumber}
+                          {set.warmup ? 'W' : workingIndex(workoutExercise.sets, setIdx) + 1}
+                          {set.warmup && <span className="sr-only"> opwarmen</span>}
                           {set.side && <span className="block text-caption leading-none">{set.side === 'left' ? 'L' : 'R'}</span>}
                         </span>
                         <Input

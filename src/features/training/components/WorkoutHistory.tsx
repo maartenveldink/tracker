@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Trash2, Clock, Layers, Weight } from 'lucide-react';
 import { useCompletedWorkouts, deleteWorkout } from '../hooks/useProgress';
 import { workoutVolume } from '../lib/metrics';
+import { isCompletedSet } from '../lib/sets';
 import { formatDurationLong } from '../../../lib/utils';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,7 +47,7 @@ export function WorkoutHistory() {
           ? w.completedAt.getTime() - w.startedAt.getTime() - w.totalPausedMs
           : 0;
         const volume = Math.round(workoutVolume(w));
-        const sets = w.exercises.reduce((s, e) => s + e.sets.filter(x => x.completed).length, 0);
+        const sets = w.exercises.reduce((s, e) => s + e.sets.filter(isCompletedSet).length, 0);
 
         return (
           <Card key={w.id}>

@@ -28,7 +28,7 @@ export function LiveSetProgress({ dots, onOpen, onAdd }: LiveSetProgressProps) {
     <div role="group" aria-label="Sets">
       <LiveSetRowScroller openedKey={openedIndex} count={dots.length} contentClassName="flex items-center">
         {dots.map((d, i) => (
-          <span key={d.number} className="contents">
+          <span key={`${d.warmup ? 'w' : 's'}${d.number}`} className="contents">
             {i > 0 && line(d.lineOn)}
             <button
               type="button"
@@ -42,12 +42,22 @@ export function LiveSetProgress({ dots, onOpen, onAdd }: LiveSetProgressProps) {
               <span
                 className={cn(
                   dot,
-                  d.state === 'open' && 'border-2 border-accent text-accent',
-                  d.state === 'done' && 'bg-accent text-on-accent',
-                  d.state === 'todo' && 'bg-line text-muted',
+                  // A warm-up is a dashed dot with a "W" instead of a number.
+                  d.warmup
+                    ? cn(
+                        'border-[1.5px] border-dashed',
+                        d.state === 'open' && 'border-2 border-accent text-accent',
+                        d.state === 'done' && 'border-accent bg-line text-accent',
+                        d.state === 'todo' && 'border-line-strong text-muted',
+                      )
+                    : cn(
+                        d.state === 'open' && 'border-2 border-accent text-accent',
+                        d.state === 'done' && 'bg-accent text-on-accent',
+                        d.state === 'todo' && 'bg-line text-muted',
+                      ),
                 )}
               >
-                {d.number}
+                {d.warmup ? 'W' : d.number}
               </span>
             </button>
           </span>

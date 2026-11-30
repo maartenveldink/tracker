@@ -1,6 +1,7 @@
 import type { WorkoutSet } from '../../../db/index';
 import { activeSetIndex, canRemoveLastSet, formatDecimal, type PrevSetRef } from './liveTraining';
 import { pairPartnerIndex } from './sets';
+import { warmupNumber, workingIndex } from './warmup';
 
 /**
  * Pure logic of the B1 set registration (DESIGN §4 "Set-voortgang", "Set-kaart",
@@ -35,7 +36,7 @@ export function nextOpenSetIndex(sets: WorkoutSet[], loggedIdx: number): number 
 /** 1-based set number shown to the user (a left/right pair counts once). */
 export function logicalSetNumber(sets: WorkoutSet[], idx: number): number {
   let n = 0;
-  for (let i = 0; i <= idx && i < sets.length; i++) if (sets[i]!.side !== 'right') n++;
+  for (let i = 0; i <= idx && i < sets.length; i++) if (sets[i]!.side !== 'right' && !sets[i]!.warmup) n++;
   return Math.max(1, n);
 }
 
@@ -60,7 +61,8 @@ function logicalGroups(sets: { side?: 'left' | 'right' }[]): number[][] {
  * once and only when both sides are logged.
  */
 export function setProgress(sets: WorkoutSet[]): { done: number; total: number } {
-  const groups = logicalGroups(sets);
+  // Warm-ups are not sets: they stay out of "2/3 sets".
+  const groups = logicalGroups(sets).filter(g => !sets[g[0]!]!.warmup);
   return { done: groups.filter(g => g.every(i => sets[i]!.completed)).length, total: groups.length };
 }
 
@@ -69,7 +71,10 @@ export type DotState = 'done' | 'open' | 'todo';
 const SIDE_NAME = { left: 'links', right: 'rechts' } as const;
 
 export interface SetDot {
+  /** Set number; for a warm-up its number among the warm-ups. */
   number: number;
+  /** A warm-up set: shown as a different (dashed "W") dot. */
+  warmup: boolean;
   state: DotState;
   /** The line in front of this dot is accent: the set before it is done. */
   lineOn: boolean;
@@ -85,17 +90,21 @@ export function setDots(sets: WorkoutSet[], openIdx: number): SetDot[] {
   const groups = logicalGroups(sets);
   const isDone = (g: number[]) => g.every(i => sets[i]!.completed);
   return groups.map((g, n) => {
+    const warmup = sets[g[0]!]!.warmup === true;
+    const number = warmup ? warmupNumber(sets, g[0]!) : logicalSetNumber(sets, g[0]!);
+    const name = warmup ? `Opwarmen ${number}` : `Set ${number}`;
     const done = isDone(g);
     const open = g.includes(openIdx);
     const skipped = !done && g.every(i => settled(sets[i]!));
     const prev = groups[n - 1];
     return {
-      number: n + 1,
+      number,
+      warmup,
       state: open ? 'open' : done ? 'done' : 'todo',
       lineOn: !!prev && isDone(prev),
       pressed: open,
       target: g.find(i => !settled(sets[i]!)) ?? g[0]!,
-      ariaLabel: `Set ${n + 1}${done ? ' (klaar), aanpassen' : skipped ? ' (overgeslagen)' : ''}`,
+      ariaLabel: `${name}${done ? ' (klaar), aanpassen' : skipped ? ' (overgeslagen)' : ''}`,
     };
   });
 }
@@ -274,8 +283,16 @@ export function doneRows(sets: WorkoutSet[], prevSets: PrevSetRef[]): DoneRow[] 
     if (!s.completed) return;
     const weight = s.weight ?? 0;
     const reps = s.actualReps ?? 0;
+    if (s.warmup) {
+      // Warm-ups are not compared with last time and say so.
+      const label = `Opwarmen ${warmupNumber(sets, i)} · ${formatDecimal(weight)} kg × ${reps}`;
+      const delta: SetDelta = { kind: 'same', text: 'telt niet mee' };
+      rows.push({ index: i, label, delta, ariaLabel: `${label}, ${delta.text}, aanpassen` });
+      return;
+    }
     const name = `Set ${logicalSetNumber(sets, i)}${s.side ? ` ${SIDE_NAME[s.side]}` : ''}`;
-    const delta = setDelta({ weight, reps }, prevSets[i]);
+    // Previous sessions only hold working sets, so skip the warm-ups in front.
+    const delta = setDelta({ weight, reps }, prevSets[workingIndex(sets, i)]);
     rows.push({
       index: i,
       label: `${name} · ${formatDecimal(weight)} kg × ${reps}`,
@@ -355,6 +372,10 @@ export function openSetValues(
   prevSets: PrevSetRef[],
 ): { weight: number | null; reps: number | null } {
   const opened = sets[idx];
+  // A warm-up always starts with its own suggested weight and reps.
+  if (opened?.warmup) {
+    return { weight: opened.weight ?? opened.plannedWeight ?? null, reps: opened.actualReps ?? opened.plannedReps };
+  }
   if (opened?.completed) return { weight: opened.weight ?? 0, reps: opened.actualReps };
   // A set that was logged and put back ("Set terugzetten") keeps its own values.
   if (opened && opened.actualReps != null && opened.actualReps > 0) {
@@ -366,11 +387,11 @@ export function openSetValues(
   }
   for (let i = sets.length - 1; i >= 0; i--) {
     const s = sets[i]!;
-    if (s.completed && s.actualReps != null && s.actualReps > 0 && s.weight != null) {
+    if (s.completed && !s.warmup && s.actualReps != null && s.actualReps > 0 && s.weight != null) {
       return { weight: s.weight, reps: s.actualReps };
     }
   }
-  const prev = prevSets[idx] ?? prevSets[0];
+  const prev = prevSets[workingIndex(sets, idx)] ?? prevSets[0];
   return {
     weight: opened?.weight ?? opened?.plannedWeight ?? prev?.weight ?? null,
     reps: opened?.actualReps ?? opened?.plannedReps ?? prev?.reps ?? null,

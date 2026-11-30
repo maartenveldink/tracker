@@ -116,7 +116,7 @@ export interface CoachSummary {
 
 /** A set that was actually performed: bodyweight sets (weight null/0) count. */
 function isDoneSet(s: WorkoutSet): boolean {
-  return s.completed && s.actualReps !== null && s.actualReps > 0;
+  return s.completed && !s.warmup && s.actualReps !== null && s.actualReps > 0;
 }
 
 /** Unilateral exercises log each planned set as a left+right pair; count each entry as half a set. */
@@ -232,14 +232,16 @@ export function buildCoachSummary(input: CoachSummaryInput): CoachSummary {
     for (const we of w.exercises) {
       const ex = exerciseById.get(we.exerciseId);
       if (!ex) continue;
-      const done = we.sets.filter(isDoneSet);
+      // Warm-up sets are not part of the analysis (not done, not skipped).
+      const working = we.sets.filter(s => !s.warmup);
+      const done = working.filter(isDoneSet);
       if (we.notes.trim()) exerciseNotes.push({ week, exercise: ex.name, text: clip(we.notes) });
-      if (we.sets.length === 0) continue;
+      if (working.length === 0) continue;
 
       const a = acc.get(ex.id) ?? { name: ex.name, sessions: [] };
       const existing = a.sessions.find(x => x.workoutId === w.id);
-      if (existing) existing.sets.push(...we.sets);
-      else a.sessions.push({ workoutId: w.id, started: w.startedAt.getTime(), week, sets: [...we.sets] });
+      if (existing) existing.sets.push(...working);
+      else a.sessions.push({ workoutId: w.id, started: w.startedAt.getTime(), week, sets: [...working] });
       acc.set(ex.id, a);
 
       // Per set, each global muscle group is credited once: primary 1, secondary 0.5.

@@ -20,7 +20,8 @@ export type ExerciseStatus = 'todo' | 'done' | 'skipped';
 export function exerciseStatus(ex: WorkoutExercise): ExerciseStatus {
   if (ex.sets.length === 0) return 'todo';
   if (ex.sets.some(s => !s.completed && !s.skipped)) return 'todo';
-  return ex.sets.some(s => s.completed) ? 'done' : 'skipped';
+  // Warm-ups alone don't make an exercise "done".
+  return ex.sets.some(s => s.completed && !s.warmup) ? 'done' : 'skipped';
 }
 
 export function exerciseStatuses(exercises: WorkoutExercise[]): ExerciseStatus[] {
@@ -75,9 +76,9 @@ export function activeSetIndex(sets: WorkoutSet[]): number {
   return sets.findIndex(s => !s.completed && !s.skipped);
 }
 
-/** Planned sets: a unilateral left/right pair counts once. */
+/** Planned working sets: a unilateral left/right pair counts once, warm-ups don't count. */
 function logicalSetCount(sets: WorkoutSet[]): number {
-  return sets.filter(s => s.side !== 'right').length;
+  return sets.filter(s => s.side !== 'right' && !s.warmup).length;
 }
 
 /**
@@ -166,7 +167,9 @@ export function afterSetLogged(
     const sets = exercises[exIdx]?.sets ?? [];
     const partner = sets[pairPartnerIndex(sets, setIdx)];
     const setComplete = !partner || partner.completed || partner.skipped;
-    return { focusIdx: exIdx, rest: setComplete && hasOpenSet(exIdx) };
+    // A warm-up never starts a full rest (the weight is still light).
+    const warmup = sets[setIdx]?.warmup === true;
+    return { focusIdx: exIdx, rest: !warmup && setComplete && hasOpenSet(exIdx) };
   }
 
   const nextMember = info.members.find(m => m > exIdx && hasOpenSet(m));

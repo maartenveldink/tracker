@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { removeSetAt } from '../lib/sets';
 import { findInsertIndex, insertExerciseAt } from '../lib/insertPosition';
 import { appendSet } from '../lib/liveTraining';
+import { canAddWarmup, withWarmupSets, type WarmupLine } from '../lib/warmup';
 import { appendRound } from '../lib/supersetRegistration';
 import { canLinkWithPrevious, setSupersetLink } from '../lib/superset';
 import { db, newId, freshSyncMeta, touchSyncMeta, type Workout, type WorkoutExercise, type WorkoutSet } from '../../../db/index';
@@ -113,6 +114,26 @@ export async function addWorkoutSet(
       sets: appendSet(exercise.sets, exercise.exerciseId),
     };
 
+    await db.workouts.update(workoutId, { exercises, ...touchSyncMeta() });
+  });
+}
+
+/** "Opwarmen toevoegen": put warm-up sets in front of an exercise's sets in one write. */
+export async function addWorkoutWarmup(
+  workoutId: string,
+  exerciseIndex: number,
+  lines: WarmupLine[],
+  workingWeight?: number,
+): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId);
+    const exercise = workout?.exercises[exerciseIndex];
+    if (!workout || !exercise || !canAddWarmup(exercise.sets, false)) return;
+    const exercises = [...workout.exercises];
+    exercises[exerciseIndex] = {
+      ...exercise,
+      sets: withWarmupSets(exercise.sets, exercise.exerciseId, lines, workingWeight),
+    };
     await db.workouts.update(workoutId, { exercises, ...touchSyncMeta() });
   });
 }

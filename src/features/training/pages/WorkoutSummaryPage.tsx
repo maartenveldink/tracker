@@ -227,7 +227,7 @@ export function WorkoutSummaryPage() {
       '',
     ];
     for (const we of workout.exercises) {
-      const done = we.sets.filter(s => s.completed);
+      const done = we.sets.filter(isCompletedSet);
       if (done.length === 0) continue;
       const setsText = done.map(s => `${s.weight ?? 0}×${s.actualReps ?? 0}`).join(', ');
       const pr = prIds.has(we.exerciseId) ? ' 🏆' : '';
@@ -362,9 +362,9 @@ export function WorkoutSummaryPage() {
                   <h4 className="mb-1 break-words text-body font-semibold">{nameOf(we.exerciseId)}</h4>
                   {completedSets.length > 0 ? (
                     <div className="space-y-0.5">
-                      {completedSets.map((set) => (
+                      {completedSets.map((set, n) => (
                         <div key={set.setNumber} className="flex gap-3 text-small">
-                          <span className="w-12 shrink-0 text-muted">Set {set.setNumber}</span>
+                          <span className="w-12 shrink-0 text-muted">Set {n + 1}</span>
                           <span>{formatDecimal(set.weight ?? 0)} kg × {set.actualReps ?? 0}</span>
                         </div>
                       ))}

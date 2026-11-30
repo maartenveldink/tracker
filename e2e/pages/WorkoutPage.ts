@@ -103,6 +103,16 @@ export class WorkoutPage {
     return this.page.getByTestId('done-row');
   }
 
+  /** "Opwarmen toevoegen" (only offered for a compound exercise before any set is logged). */
+  get addWarmupButton(): Locator {
+    return this.page.getByRole('button', { name: 'Opwarmen toevoegen' });
+  }
+
+  /** "Opwarmen N · telt niet mee" above the set card while a warm-up set is opened. */
+  get warmupLabel(): Locator {
+    return this.page.getByTestId('warmup-label');
+  }
+
   /** Opens the nth (0-based) set in the set card by tapping its dot. */
   async openSet(index: number): Promise<void> {
     await this.setDots.nth(index).click();

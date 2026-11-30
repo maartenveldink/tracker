@@ -6,9 +6,18 @@ import type { WorkoutSet } from '../../../db/index';
  * Weight-based maths (volume, 1RM, PRs) only applies to weighted sets.
  */
 
-/** A set that was actually performed: completed with reps > 0. Bodyweight sets count. */
+/** A warm-up set: logged like any set, but it never counts towards sets, volume, 1RM or PRs. */
+export function isWarmupSet(s: Pick<WorkoutSet, 'warmup'>): boolean {
+  return s.warmup === true;
+}
+
+/**
+ * A working set that was actually performed: completed with reps > 0.
+ * Bodyweight sets count; warm-up sets never do (central exclusion: every
+ * counter, 1RM, PR, comparison and "last performed" goes through here).
+ */
 export function isCompletedSet(s: WorkoutSet): boolean {
-  return s.completed && s.actualReps !== null && s.actualReps > 0;
+  return s.completed && !isWarmupSet(s) && s.actualReps !== null && s.actualReps > 0;
 }
 
 /** A performed set that also carries external weight (> 0): eligible for 1RM / PRs. */
