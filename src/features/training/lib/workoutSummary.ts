@@ -151,7 +151,7 @@ export function summaryHeadline(s: WorkoutSummaryData): SummaryHeadline {
     const parts: string[] = [];
     if (s.prCount > 0) parts.push(`${s.prCount} ${s.prCount === 1 ? 'persoonlijk record' : 'persoonlijke records'}`);
     if (s.repRecordCount > 0) {
-      parts.push(`${s.repRecordCount} ${s.repRecordCount === 1 ? 'nieuw reprecord' : 'nieuwe reprecords'}`);
+      parts.push(`${s.repRecordCount} ${s.repRecordCount === 1 ? 'nieuw record' : 'nieuwe records'}`);
     }
     if (s.improvedCount > 0) {
       parts.push(

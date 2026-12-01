@@ -75,7 +75,7 @@ function HighlightRow({ result, name }: { result: ExerciseResult; name: string }
         ) : result.repRecords.length > 0 && !result.improved ? (
           <span className="inline-flex items-center gap-1 rounded-chip border border-accent-2 px-2 py-0.5 text-caption font-semibold text-accent-2">
             <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-            Reprecord
+            Nieuw record
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-chip border border-accent-2 px-2 py-0.5 text-caption font-semibold text-accent-2">
