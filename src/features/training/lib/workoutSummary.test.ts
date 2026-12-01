@@ -156,7 +156,7 @@ describe('summaryHeadline', () => {
     const h = summaryHeadline(summarizeWorkout(today, [first, second, today], epley));
     expect(h.celebrate).toBe(true);
     expect(h.title).toBe('Je bent vooruitgegaan');
-    expect(h.subline).toBe('1 persoonlijk record · 1 nieuw reprecord · 2 van 3 oefeningen beter dan vorige keer');
+    expect(h.subline).toBe('1 persoonlijk record · 1 nieuw record · 2 van 3 oefeningen beter dan vorige keer');
   });
   it('stays honest without improvement', () => {
     const prev = workout(1, [ex('a', [[60, 10]])]);
