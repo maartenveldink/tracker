@@ -87,8 +87,8 @@ local IndexedDB copy on each signed-in device.
 ## Push reminder
 
 Training reminder as a real notification while the app is closed (TODO 4b, `../docs/plan.web-push.md`).
-The push has **no payload**: the service worker (`public/push-sw.js`) always shows "Tijd om te trainen";
-no training data, names or e-mail travel through the push services. The server only signs the VAPID JWT
+The push has **no payload**: the service worker (`src/sw/pushSw.ts`, built to `push-sw.js`) builds the text
+from the local IndexedDB (TODO 10; fallback "Er staat iets voor je klaar"); no training data, names or e-mail travel through the push services. The server only signs the VAPID JWT
 (ES256 in plain JS, `pb_hooks/lib/webPush.js`, ~40 ms per push in the JSVM).
 
 - Collection `push_subscriptions` (`1764500000_add_push_subscriptions.js`): `user` (cascade on account

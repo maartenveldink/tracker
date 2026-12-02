@@ -1,5 +1,5 @@
 import { toISODate } from './dateUtils';
-import { NEW_REMINDER_KINDS, type NewReminderKind, type ReminderKind } from '../features/training/lib/reminderTypes';
+import { NEW_REMINDER_KINDS, PUSH_SW_SHOWN_DB, type NewReminderKind, type ReminderKind } from '../features/training/lib/reminderTypes';
 
 /**
  * Device-local "last reminded" day for the training reminder. Deliberately NOT
@@ -91,5 +91,11 @@ export function clearReminderState(): void {
     localStorage.removeItem(REMINDER_PUSH_STORAGE);
   } catch {
     // nothing stored
+  }
+  // The push service worker's own "named today" days per kind (TODO 10, `src/sw/pushSw.ts`).
+  try {
+    if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase(PUSH_SW_SHOWN_DB);
+  } catch {
+    // not available: only day keys, harmless
   }
 }

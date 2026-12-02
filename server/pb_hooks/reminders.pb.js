@@ -5,8 +5,8 @@
 // One push per device per run, whichever kinds are due: the service worker decides the text.
 //
 // Payload-less push: the request has no body, so nothing about the user or the training
-// travels; the service worker (public/push-sw.js) shows the fixed text "Tijd om te
-// trainen". Only the VAPID JWT is signed (ES256 in plain JS, lib/webPush.js). The rule
+// travels; the service worker (src/sw/pushSw.ts) builds the text from the local
+// IndexedDB (TODO 10). Only the VAPID JWT is signed (ES256 in plain JS, lib/webPush.js). The rule
 // when a push is due mirrors the app (lib/reminderRules.js).
 //
 // Off without keys: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (secrets, set on the admin page,

@@ -1,5 +1,5 @@
 import type { ExerciseGoal } from '../../../db/index';
-import { estimateWeightForReps, type OneRMFormula } from '../hooks/useProgress';
+import { estimateWeightForReps, type OneRMFormula } from './oneRM';
 
 /** Input bounds for a goal (also used by the exercise form's validation). */
 export const GOAL_WEIGHT_MAX = 1000; // kg

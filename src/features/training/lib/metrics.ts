@@ -1,5 +1,5 @@
 import type { Workout, Exercise } from '../../../db/index';
-import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
+import { calculate1RM, type OneRMFormula } from './oneRM';
 import { isCompletedSet, isWeightedSet, setVolume } from './sets';
 
 // --- Week helpers ---

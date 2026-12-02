@@ -1,5 +1,5 @@
 import type { WorkoutSet } from '../../../db/index';
-import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
+import { calculate1RM, type OneRMFormula } from './oneRM';
 import { activeSetIndex } from './liveTraining';
 import { isWeightedSet } from './sets';
 

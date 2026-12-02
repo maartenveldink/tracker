@@ -3,50 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout } from '../../../db/index';
 import { workoutTombstone } from '../../../db/workoutTombstone';
 import { isCompletedSet, isWeightedSet } from '../lib/sets';
+import { calculate1RM, type OneRMFormula } from '../lib/oneRM';
 
-// --- 1RM formulas (E4-02, E8-01) ---
-
-export type OneRMFormula = 'epley' | 'brzycki' | 'lombardi';
-
-export function calculate1RM(weight: number, reps: number, formula: OneRMFormula): number {
-  if (reps <= 0 || weight <= 0) return 0;
-  if (reps === 1) return weight;
-
-  switch (formula) {
-    case 'epley':
-      return weight * (1 + reps / 30);
-    case 'brzycki':
-      if (reps >= 37) {
-        // Brzycki is undefined at >=37 reps; fall back to Epley for a stable estimate.
-        return calculate1RM(weight, reps, 'epley');
-      }
-      return weight * (36 / (37 - reps));
-    case 'lombardi':
-      return weight * Math.pow(reps, 0.1);
-  }
-}
-
-/**
- * Inverse of `calculate1RM`: estimates the weight liftable for `reps` reps,
- * given a known 1RM and formula. Used to suggest a schema start weight.
- */
-export function estimateWeightForReps(oneRM: number, reps: number, formula: OneRMFormula): number {
-  if (oneRM <= 0 || reps <= 0) return 0;
-  if (reps === 1) return oneRM;
-
-  switch (formula) {
-    case 'epley':
-      return oneRM / (1 + reps / 30);
-    case 'brzycki':
-      if (reps >= 37) {
-        // Brzycki is undefined at >=37 reps; fall back to Epley.
-        return estimateWeightForReps(oneRM, reps, 'epley');
-      }
-      return (oneRM * (37 - reps)) / 36;
-    case 'lombardi':
-      return oneRM / Math.pow(reps, 0.1);
-  }
-}
+// 1RM formulas live in a pure module (the push service worker bundles them); re-exported for existing imports.
+export { calculate1RM, estimateWeightForReps, type OneRMFormula } from '../lib/oneRM';
 
 // --- Types ---
 
