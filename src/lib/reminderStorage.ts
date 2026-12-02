@@ -69,6 +69,13 @@ export function getLastRemindedByKind(): Partial<Record<ReminderKind, string | n
   return out;
 }
 
+/** New kinds whose reminder card was already shown on this device today (sent with the push subscription, TODO 9). */
+export function kindsRemindedToday(now: Date = new Date()): NewReminderKind[] {
+  const today = toISODate(now);
+  const last = getLastRemindedByKind();
+  return NEW_REMINDER_KINDS.filter(k => last[k] === today);
+}
+
 export function markKindReminded(kind: NewReminderKind, now: Date = new Date()): void {
   try {
     localStorage.setItem(kindKey(kind), toISODate(now));
