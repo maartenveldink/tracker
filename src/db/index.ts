@@ -326,6 +326,26 @@ export interface AppSettings {
   /** Local time of day `HH:MM` from which the reminder is due. */
   reminderTime?: string;
   /**
+   * More reminder kinds (TODO 8), all optional and off by default; pure rules in
+   * `features/training/lib/reminderTypes.ts`. Weekdays 0 = Monday … 6 = Sunday, times `HH:MM`
+   * (local). The server (push) and the service worker read these fields from the settings row.
+   */
+  /** "Habits invullen": every day at `habitsReminderTime`, only while scheduled habits are open. */
+  habitsReminderEnabled?: boolean;
+  habitsReminderTime?: string;
+  /** "Wegen": on `weighReminderDay` at the time, only when no weight is logged in the running week. */
+  weighReminderEnabled?: boolean;
+  weighReminderDay?: number;
+  weighReminderTime?: string;
+  /** "Reeks in gevaar": on the day/time, only with a streak of >= 2 weeks and no training this week. */
+  streakReminderEnabled?: boolean;
+  streakReminderDay?: number;
+  streakReminderTime?: string;
+  /** "Weekoverzicht": on the day/time (default Sunday 19:00), always. */
+  weekReviewReminderEnabled?: boolean;
+  weekReviewReminderDay?: number;
+  weekReviewReminderTime?: string;
+  /**
    * Sync metadata. Settings stays a local singleton (id=1) but syncs as one
    * per-user record; `deleted` is not meaningful here so we only track the
    * last-write time and the dirty flag. Optional for rows saved before v17.

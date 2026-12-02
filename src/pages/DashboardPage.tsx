@@ -23,6 +23,7 @@ import { useSettings } from '../hooks/useSettings';
 import { todayISO } from '../lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { ReminderCard } from '../features/training/components/ReminderCard';
+import { MoreRemindersCard } from '../features/training/components/MoreRemindersCard';
 import { DeloadCard } from '../features/training/components/DeloadCard';
 import { HabitsTodayCard } from '../features/habits/components/HabitsTodayCard';
 import { SessionExpiredBanner } from '../features/auth/SessionExpiredBanner';
@@ -134,6 +135,7 @@ export function DashboardPage() {
 
       {loading ? null : (<>
       <ReminderCard />
+      <MoreRemindersCard />
 
       {/* Resume active/paused workout */}
       {active && (

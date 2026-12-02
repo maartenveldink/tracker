@@ -1,11 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type AppSettings } from '../db/index';
-import {
-  DEFAULT_REMINDER_DAYS,
-  DEFAULT_REMINDER_TIME,
-  normalizeReminderDays,
-  normalizeReminderTime,
-} from '../features/training/lib/reminders';
+import { normalizeReminderSettings } from '../features/training/lib/reminderTypes';
 import { DEFAULT_BAR_WEIGHT, DEFAULT_PLATES, normalizePlates } from '../features/training/lib/plates';
 
 const DEFAULTS: AppSettings = {
@@ -33,9 +28,7 @@ const DEFAULTS: AppSettings = {
   exerciseTransitionSeconds: 45,
   barWeight: DEFAULT_BAR_WEIGHT,
   plates: [...DEFAULT_PLATES],
-  reminderEnabled: false,
-  reminderDays: [...DEFAULT_REMINDER_DAYS],
-  reminderTime: DEFAULT_REMINDER_TIME,
+  ...normalizeReminderSettings({}),
 };
 
 /**
@@ -73,9 +66,7 @@ export function useSettingsState(): { settings: AppSettings; loaded: boolean } {
           ? Math.min(50, Math.max(0, row.barWeight))
           : DEFAULT_BAR_WEIGHT,
       plates: normalizePlates(row.plates),
-      reminderEnabled: row.reminderEnabled === true,
-      reminderDays: normalizeReminderDays(row.reminderDays),
-      reminderTime: normalizeReminderTime(row.reminderTime),
+      ...normalizeReminderSettings(row),
     },
     loaded: true,
   };

@@ -22,15 +22,15 @@ export async function requestNotificationPermission(): Promise<NotifyPermission>
  * registration (works on installed Android PWAs, where `new Notification` throws).
  * Returns whether something was shown.
  */
-export async function showLocalNotification(title: string, body: string): Promise<boolean> {
+export async function showLocalNotification(title: string, body: string, tag = 'tracker-reminder'): Promise<boolean> {
   if (notificationPermission() !== 'granted') return false;
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
     if (reg) {
-      await reg.showNotification(title, { body, tag: 'tracker-reminder', icon: '/pwa-192x192.png' });
+      await reg.showNotification(title, { body, tag, icon: '/pwa-192x192.png' });
       return true;
     }
-    new Notification(title, { body, tag: 'tracker-reminder' });
+    new Notification(title, { body, tag });
     return true;
   } catch {
     return false;

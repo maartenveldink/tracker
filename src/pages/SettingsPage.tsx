@@ -502,8 +502,8 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      {/* Group "Herinnering" (local, 4a) */}
-      <Section title="Herinnering">
+      {/* Group "Herinneringen" */}
+      <Section title="Herinneringen">
         <ReminderSettings />
       </Section>
 
