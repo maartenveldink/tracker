@@ -245,6 +245,22 @@ export function DashboardPage() {
         </Card>
       )}
 
+      {/* Jouw week */}
+      {!empty && (
+        <Card className="relative px-[18px] py-4">
+          <Link
+            to="/week"
+            className="flex min-h-touch items-center justify-between gap-2 rounded-md after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            <span className="text-small font-semibold">Jouw week</span>
+            <span className="flex items-center gap-1 text-caption text-muted">
+              Bekijk overzicht
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </Link>
+        </Card>
+      )}
+
       {/* Stat tiles */}
       <div className="grid grid-cols-3 gap-gap">
         {empty ? (

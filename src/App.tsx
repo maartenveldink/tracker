@@ -28,6 +28,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { CalendarPage } from './features/training/pages/CalendarPage';
 import { DashboardPage } from './pages/DashboardPage';
 
+const WeekReviewPage = lazy(() => import('./features/training/pages/WeekReviewPage').then(m => ({ default: m.WeekReviewPage })));
 // Progress is lazy-loaded so recharts stays out of the initial bundle.
 const ProgressPage = lazy(() => import('./features/training/pages/ProgressPage').then(m => ({ default: m.ProgressPage })));
 
@@ -74,6 +75,7 @@ export function App() {
           <Route path="/habits/:id" element={<HabitDetailPage />} />
           <Route path="/habits/:id/edit" element={<HabitFormPage />} />
           <Route path="/kalender" element={<CalendarPage />} />
+          <Route path="/week" element={<WeekReviewPage />} />
           <Route path="/progress" element={<ProgressPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/start" replace />} />
