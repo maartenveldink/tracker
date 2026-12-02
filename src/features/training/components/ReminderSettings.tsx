@@ -19,9 +19,98 @@ const WEEKDAYS = [
   { index: 6, short: 'zo', long: 'zondag' },
 ];
 
+type KindPrefix = 'habits' | 'weigh' | 'streak' | 'weekReview';
+
+interface KindBlockProps {
+  prefix: KindPrefix;
+  label: string;
+  hint: string;
+  /** Show a single-weekday picker. */
+  withDay: boolean;
+  onPermission: (p: NotifyPermission) => void;
+}
+
+/** One block per extra reminder kind (TODO 8): switch, optional weekday, fixed time. Fields: `<prefix>ReminderEnabled|Day|Time`. */
+function KindBlock({ prefix, label, hint, withDay, onPermission }: KindBlockProps) {
+  const settings = useSettings();
+  const enabledKey = `${prefix}ReminderEnabled` as const;
+  const dayKey = `${prefix === 'habits' ? 'weigh' : prefix}ReminderDay` as const; // habits has no day, `withDay` is false
+  const timeKey = `${prefix}ReminderTime` as const;
+  const enabled = settings[enabledKey] === true;
+  const day = settings[dayKey] ?? 0;
+  const time = settings[timeKey] ?? '';
+  const id = `reminder-${prefix}`;
+
+  async function toggle(on: boolean) {
+    await updateSettings({ [enabledKey]: on });
+    onPermission(on ? await requestNotificationPermission() : notificationPermission());
+  }
+
+  return (
+    <div data-testid={`${id}-block`}>
+      <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+        <div className="min-w-0 flex-1">
+          <Label htmlFor={`${id}-enabled`} className="cursor-pointer text-body font-normal">
+            {label}
+          </Label>
+          <p id={`${id}-hint`} className="text-caption text-muted">
+            {hint}
+          </p>
+        </div>
+        <Switch
+          id={`${id}-enabled`}
+          aria-describedby={`${id}-hint`}
+          checked={enabled}
+          onCheckedChange={(checked) => void toggle(checked)}
+        />
+      </div>
+      {enabled && (
+        <div className="space-y-3 pb-3">
+          {withDay && (
+            <div role="group" aria-label={`${label}: dag`}>
+              <p className="text-body">Dag</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {WEEKDAYS.map((d) => (
+                  <button
+                    key={d.index}
+                    type="button"
+                    aria-pressed={day === d.index}
+                    aria-label={d.long}
+                    onClick={() => void updateSettings({ [dayKey]: d.index })}
+                    className={cn(
+                      'h-touch min-w-touch rounded-button border px-3 text-small font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      day === d.index ? 'border-accent bg-accent/15 text-text' : 'border-line-strong bg-bg text-muted',
+                    )}
+                  >
+                    {d.short}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor={`${id}-time`} className="text-body font-normal">
+              Tijd
+            </Label>
+            <Input
+              id={`${id}-time`}
+              type="time"
+              value={time}
+              onChange={(e) => {
+                if (/^\d{2}:\d{2}$/.test(e.target.value)) void updateSettings({ [timeKey]: e.target.value });
+              }}
+              className="h-touch w-32 text-base"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const PUSH_HINT: Record<PushState, string> = {
-  on: 'Je krijgt een melding "Tijd om te trainen", ook als de app dicht is. Er gaan geen trainingsgegevens mee.',
-  off: 'Een melding "Tijd om te trainen", ook als de app dicht is. Er gaan geen trainingsgegevens mee.',
+  on: 'Op dit apparaat komen herinneringen ook als de app dicht is (voor habits, wegen, reeks en weekoverzicht volgt dit nog). Er gaan geen gegevens mee in de pushmelding.',
+  off: 'Herinneringen ook als de app dicht is (voor habits, wegen, reeks en weekoverzicht volgt dit nog). Er gaan geen gegevens mee in de pushmelding.',
   unsupported: 'Dit apparaat of deze browser ondersteunt geen pushmeldingen (op een iPhone alleen vanuit de app op het beginscherm).',
   unavailable: 'Pushmeldingen zijn niet beschikbaar op deze server.',
   offline: 'Pushmeldingen instellen kan alleen online en ingelogd.',
@@ -32,11 +121,17 @@ const ENABLE_ERROR: Partial<Record<EnableResult, string>> = {
   failed: 'Aanzetten is mislukt. Probeer het later opnieuw.',
 };
 
-/** Settings rows for the training reminder: local (4a, see `lib/reminders.ts`) + push per device (4b). */
+/** Settings rows for the reminders (training + habits/weigh/streak/weekReview): local (4a, see `lib/reminders.ts`) + push per device (4b). */
 export function ReminderSettings() {
   const settings = useSettings();
   const [permission, setPermission] = useState<NotifyPermission>(() => notificationPermission());
   const enabled = settings.reminderEnabled === true;
+  const anyEnabled =
+    enabled ||
+    settings.habitsReminderEnabled === true ||
+    settings.weighReminderEnabled === true ||
+    settings.streakReminderEnabled === true ||
+    settings.weekReviewReminderEnabled === true;
   const days = settings.reminderDays ?? [];
   const hasBackend = backendConfigured();
   // null while checking.
@@ -47,7 +142,7 @@ export function ReminderSettings() {
   // Checked on open and again when the device comes back online.
   const [check, setCheck] = useState(0);
   useEffect(() => {
-    if (!hasBackend || !enabled) return;
+    if (!hasBackend || !anyEnabled) return;
     let alive = true;
     void getPushState().then((state) => {
       if (alive) setPush(state);
@@ -55,7 +150,7 @@ export function ReminderSettings() {
     return () => {
       alive = false;
     };
-  }, [hasBackend, enabled, check]);
+  }, [hasBackend, anyEnabled, check]);
   useEffect(() => {
     if (push !== 'offline') return;
     const retry = () => setCheck((n) => n + 1);
@@ -69,6 +164,7 @@ export function ReminderSettings() {
     await updateSettings({ reminderEnabled: on });
     // Ask only now, on the user's own switch.
     if (on) setPermission(await requestNotificationPermission());
+    else setPermission(notificationPermission());
     // Off keeps the push subscription: the server reads the synced setting and stops
     // pushing; turning the reminder back on brings push back on every device.
   }
@@ -162,7 +258,40 @@ export function ReminderSettings() {
               className="h-touch w-32 text-base"
             />
           </div>
+        </div>
+      )}
 
+      <KindBlock
+        prefix="habits"
+        label="Habits invullen"
+        hint="Elke dag op de vaste tijd, alleen als er nog habits open staan. In de melding staat alleen een aantal."
+        withDay={false}
+        onPermission={setPermission}
+      />
+      <KindBlock
+        prefix="weigh"
+        label="Wegen"
+        hint="Eén keer per week, alleen als je die week nog geen gewicht hebt ingevuld."
+        withDay
+        onPermission={setPermission}
+      />
+      <KindBlock
+        prefix="streak"
+        label="Reeks in gevaar"
+        hint="Alleen bij een reeks van minstens 2 weken en als je die week nog niet hebt getraind."
+        withDay
+        onPermission={setPermission}
+      />
+      <KindBlock
+        prefix="weekReview"
+        label="Weekoverzicht"
+        hint="Eén keer per week een samenvatting van Jouw week. Standaard zondag 19:00."
+        withDay
+        onPermission={setPermission}
+      />
+
+      {anyEnabled && (
+        <div className="space-y-3 py-3" data-testid="reminder-push-options">
           {hasBackend && (
             <div className="flex min-h-14 items-center justify-between gap-3 py-2" data-testid="reminder-push">
               <div className="min-w-0 flex-1">
@@ -183,7 +312,7 @@ export function ReminderSettings() {
               />
             </div>
           )}
-
+      
           <p className="text-caption text-muted" data-testid="reminder-permission">
             {permission === 'granted' && 'Meldingen staan aan: je krijgt ook een melding als je de app opent.'}
             {permission === 'default' && 'Geen toestemming voor meldingen gegeven: je ziet alleen de kaart op Vandaag.'}

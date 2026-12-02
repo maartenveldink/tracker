@@ -1,4 +1,5 @@
 import { toISODate } from './dateUtils';
+import { NEW_REMINDER_KINDS, type NewReminderKind, type ReminderKind } from '../features/training/lib/reminderTypes';
 
 /**
  * Device-local "last reminded" day for the training reminder. Deliberately NOT
@@ -52,8 +53,33 @@ export function setPushReminderOn(on: boolean): void {
   }
 }
 
+/** Last reminded local day per new kind (TODO 8); `training` keeps `REMINDER_LAST_STORAGE`. */
+const kindKey = (kind: Exclude<ReminderKind, 'training'>) => `tracker.reminder.${kind}.lastRemindedOn`;
+
+/** `lastRemindedOn` for `dueReminders`: the stored local day per kind. */
+export function getLastRemindedByKind(): Partial<Record<ReminderKind, string | null>> {
+  const out: Partial<Record<ReminderKind, string | null>> = { training: getLastRemindedOn() };
+  for (const k of NEW_REMINDER_KINDS) {
+    try {
+      out[k] = localStorage.getItem(kindKey(k));
+    } catch {
+      out[k] = null;
+    }
+  }
+  return out;
+}
+
+export function markKindReminded(kind: NewReminderKind, now: Date = new Date()): void {
+  try {
+    localStorage.setItem(kindKey(kind), toISODate(now));
+  } catch {
+    // storage unavailable: the reminder may come back on reload
+  }
+}
+
 export function clearReminderState(): void {
   try {
+    for (const k of NEW_REMINDER_KINDS) localStorage.removeItem(kindKey(k));
     localStorage.removeItem(REMINDER_LAST_STORAGE);
     localStorage.removeItem(REMINDER_PUSH_STORAGE);
   } catch {
