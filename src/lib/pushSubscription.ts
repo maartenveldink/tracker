@@ -2,7 +2,7 @@
  * Training reminder via Web Push (TODO 4b, docs/plan.web-push.md): subscribes this
  * browser and registers the subscription with the server (`server/pb_hooks/reminders.pb.js`).
  * Per device: the reminder settings themselves sync, a push subscription does not.
- * The push carries no data; the service worker (`public/push-sw.js`) shows a fixed text.
+ * The push carries no data; the service worker (`src/sw/pushSw.ts`) builds the text from local data.
  *
  * The local flag `tracker.reminder.push` (`reminderStorage.ts`) is reconciled with the real
  * state (browser subscription, permission, server key) whenever it is checked, so the in-app

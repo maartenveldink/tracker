@@ -1,5 +1,5 @@
 import type { Exercise, Workout } from '../../../db/index';
-import type { OneRMFormula } from '../hooks/useProgress';
+import type { OneRMFormula } from './oneRM';
 import { getMuscleGroupById, getMuscleGroups } from '../db/muscles';
 import { trainingConsistency } from './consistency';
 import { allTimePRs, statsForWeek, volumePerMuscleGroup, type PRRecord } from './metrics';

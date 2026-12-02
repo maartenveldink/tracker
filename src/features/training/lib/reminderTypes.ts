@@ -16,6 +16,13 @@ export type ReminderKind = 'training' | 'habits' | 'weigh' | 'streak' | 'weekRev
 export const NEW_REMINDER_KINDS = ['habits', 'weigh', 'streak', 'weekReview'] as const;
 export type NewReminderKind = (typeof NEW_REMINDER_KINDS)[number];
 
+/**
+ * IndexedDB database of the push service worker (TODO 10, `src/sw/pushSw.ts`): the local day per
+ * kind it last named in a notification (a service worker has no localStorage). Separate from the
+ * app's `TrackerDB`, so the worker never touches the app schema; `clearAllData()` deletes it.
+ */
+export const PUSH_SW_SHOWN_DB = 'tracker-push-sw';
+
 /** Minimum weeks in a row before the streak reminder is worth sending. */
 export const MIN_STREAK_WEEKS = 2;
 

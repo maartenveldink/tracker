@@ -6,7 +6,7 @@ import type {
     WorkoutSet,
 } from '../../../db/index';
 import { getAllGlobalMuscleIds, getMuscleGroupById } from '../db/muscles';
-import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
+import { calculate1RM, type OneRMFormula } from './oneRM';
 import { localDateKey } from './metrics';
 import { schemaToJson, type SchemaJson } from './schemaJson';
 

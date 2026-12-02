@@ -1,8 +1,25 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { NAVIGATE_FALLBACK_DENYLIST } from './src/lib/swNavigation';
+import { PUSH_SW_FILE, bundlePushSw } from './src/sw/bundle';
+
+/**
+ * Push reminder handlers (TODO 4b + 10): `src/sw/pushSw.ts` is bundled on its own with esbuild
+ * (small IIFE, no React/Dexie) and emitted as `push-sw.js` during the app build, before
+ * vite-plugin-pwa generates `sw.js`, which loads it via `workbox.importScripts` below.
+ */
+function pushServiceWorker(): Plugin {
+  return {
+    name: 'tracker-push-sw',
+    apply: 'build',
+    async generateBundle() {
+      const { code } = await bundlePushSw();
+      this.emitFile({ type: 'asset', fileName: PUSH_SW_FILE, source: code });
+    },
+  };
+}
 
 export default defineConfig({
   // Allow overriding the base path for GitHub Pages deployments.
@@ -10,6 +27,7 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
+    pushServiceWorker(),
     VitePWA({
       registerType: 'prompt',
       // Registration is handled by the ReloadPrompt component via the React hook,
@@ -50,9 +68,9 @@ export default defineConfig({
         // Never let the SW navigation fallback intercept PocketBase API calls
         // (network or offline sync), the admin UI or the public share page /s/<token>.
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
-        // Push reminder (TODO 4b): `push` + `notificationclick` handlers, kept in a plain
-        // script next to the generated SW so precache and the denylist above stay as they are.
-        importScripts: ['push-sw.js'],
+        // Push reminder (TODO 4b + 10): `push` + `notificationclick` handlers, bundled by
+        // `pushServiceWorker()` above, so precache and the denylist above stay as they are.
+        importScripts: [PUSH_SW_FILE],
       },
     }),
   ],

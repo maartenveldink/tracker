@@ -1,5 +1,5 @@
 import type { Workout } from '../../../db/index';
-import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
+import { calculate1RM, type OneRMFormula } from './oneRM';
 import { getISOWeek } from './metrics';
 import { effectiveSets } from './repRecords';
 

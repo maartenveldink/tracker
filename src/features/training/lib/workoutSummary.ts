@@ -1,5 +1,5 @@
 import type { Workout } from '../../../db/index';
-import { calculate1RM, type OneRMFormula } from '../hooks/useProgress';
+import { calculate1RM, type OneRMFormula } from './oneRM';
 import { compareSessions, weightedLines, type SessionComparison } from './celebration';
 import { workoutVolume } from './metrics';
 import { isCompletedSet, isWeightedSet } from './sets';
