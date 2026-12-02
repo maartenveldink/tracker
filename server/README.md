@@ -26,7 +26,7 @@ only provides auth, storage and per-user isolation. The sync engine is in `src/l
   the same owner; errors are logged, never fail the sync) and the daily cron `shareCleanup` (03:17, removes
   links expired more than a day ago; run by hand as superuser with `POST /api/crons/shareCleanup`).
 - `pb_hooks/backup.pb.js`: daily backup + `GET /api/tracker/backup-status`, see "Backup and restore".
-- `pb_hooks/reminders.pb.js`: training reminder via Web Push (`/api/tracker/push/*` + cron `trainingReminders`),
+- `pb_hooks/reminders.pb.js`: training reminder + habits/weigh/streak/week-review reminders via Web Push (`/api/tracker/push/*` + cron `trainingReminders`),
   see "Push reminder".
 - **Rate limit for `/s/` (set by a human in the admin UI, the app does not):** Settings → Rate limits on, keep
   the defaults and add label `/s/`, 20 requests / 60 s, audience Guest; also set Settings → Trusted proxy to the
@@ -101,6 +101,25 @@ no training data, names or e-mail travel through the push services. The server o
   completed training today, not yet pushed today. One attempt per device per day (the day is stored before sending); 404/410 = the row is
   removed; other failures are logged with record id + status only. Run by hand: `POST /api/crons/trainingReminders`.
 
+**More kinds (TODO 9):** the same cron also decides habits (every day at the set time while a scheduled habit is
+open), weigh-in (chosen weekday, no weight in the running Monday-Sunday week), streak (chosen weekday, a streak
+of >= 2 weeks counted back from last week, nothing trained this week) and week review (chosen weekday, always).
+The rules are `dueKinds` in `pb_hooks/lib/reminderRules.js`, a mirror of `dueReminders`
+(`src/features/training/lib/reminderTypes.ts`): keep them in step. The settings (`habitsReminder*`,
+`weighReminder*`, `streakReminder*`, `weekReviewReminder*`, next to `reminder*`) come from the synced `settings` row;
+the facts are read from `workouts`, `habits`, `habit_logs`, `body_weights` (tombstones and archived habits skipped,
+`pb_hooks/lib/reminderFacts.js`), only for a kind whose day/time has come and that was not pushed today.
+Local day/week = the device's UTC-offset table, as for the training reminder.
+- **One push per device per run**, however many kinds are due (still payload-less: the service worker, TODO 10,
+  decides the text from local data). Each due kind is claimed for the local day before sending:
+  training in `lastRemindedOn`, the others in `remindedKinds` (JSON `{kind: "YYYY-MM-DD"}`, migration
+  `1764600000_add_push_reminded_kinds.js`, additive + idempotent: only adds the field). A failed send is not retried that day.
+  `POST /subscribe` also takes `remindedKinds` (new kinds whose card this device already showed today).
+- Local test with a real PocketBase and a fake push service (HTTPS echo behind a CONNECT proxy, throw-away
+  certificate, nothing leaves the machine): `PB_BIN=/path/to/pocketbase node server/test/localPush.mjs` (needs
+  `openssl`; add `DEBUG=1` for the PocketBase log). It checks habits open/done/archived, weigh, week review, streak,
+  several kinds = one push, no duplicates, 410 cleanup and everything off without VAPID keys.
+
 **Turning it on (a human):**
 
 1. `node scripts/generate-vapid-keys.mjs` (prints both values; keep them, never commit them).
@@ -149,7 +168,7 @@ collection: `@request.auth.id != '' && user = @request.auth.id`.
 relation, owner-only list/view/create/delete, no update (superusers only), and no public rule (the page
 `/s/{token}` reads it in a hook). Contract: `../docs/shared-workout-format.md`, section 3.
 
-`push_subscriptions` (push reminder, `1764500000_add_push_subscriptions.js`): `user` relation, owner-only
+`push_subscriptions` (push reminder, `1764500000_add_push_subscriptions.js`, + `remindedKinds` from `1764600000_add_push_reminded_kinds.js`): `user` relation, owner-only
 list/view/delete, create/update via the hook routes only. See "Push reminder".
 
 ## Changing the schema later

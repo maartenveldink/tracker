@@ -1,6 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Training reminder via Web Push (TODO 4b, docs/plan.web-push.md).
+// Reminders via Web Push: the training reminder (TODO 4b, docs/plan.web-push.md) plus habits,
+// weigh-in, streak and week review (TODO 9; rules = reminderTypes.ts mirrored in lib/reminderRules.js).
+// One push per device per run, whichever kinds are due: the service worker decides the text.
 //
 // Payload-less push: the request has no body, so nothing about the user or the training
 // travels; the service worker (public/push-sw.js) shows the fixed text "Tijd om te
@@ -22,8 +24,9 @@ routerAdd('GET', '/api/tracker/push/config', (e) => {
 }, $apis.requireAuth('users'));
 
 // --- Subscribe / refresh -----------------------------------------------------------------
-// Body: { endpoint, utcOffsets, remindedToday? }. `remindedToday` = this device already showed
-// today's reminder (card / local notification), so no push follows today.
+// Body: { endpoint, utcOffsets, remindedToday?, remindedKinds? }. `remindedToday` = this device
+// already showed today's training reminder (card / local notification), so no push follows today;
+// `remindedKinds` = the same for the new kinds (list of 'habits' | 'weigh' | 'streak' | 'weekReview').
 // Upsert on the endpoint: a browser has one subscription, so an endpoint that belonged to
 // another account (someone else signed in on this browser) moves to the signed-in user and
 // its "reminded today" is reset. This relies on the endpoint being secret (a capability
@@ -59,13 +62,21 @@ routerAdd('POST', '/api/tracker/push/subscribe', (e) => {
     record = new Record($app.findCollectionByNameOrId('push_subscriptions'));
     record.set('endpoint', endpoint);
     record.set('lastRemindedOn', '');
+    record.set('remindedKinds', {});
   } else if (record.getString('user') !== userId) {
     record.set('lastRemindedOn', '');
+    record.set('remindedKinds', {});
   }
   record.set('user', userId);
   record.set('utcOffsets', offsets);
+  const today = rules.localParts(Date.now(), offsets).day;
   if (body.remindedToday === true) {
-    record.set('lastRemindedOn', rules.localParts(Date.now(), offsets).day);
+    record.set('lastRemindedOn', today);
+  }
+  if (Array.isArray(body.remindedKinds)) {
+    const kinds = rules.parseReminded(toString(record.get('remindedKinds')));
+    for (const k of body.remindedKinds) if (rules.NEW_KINDS.indexOf(k) !== -1) kinds[k] = today;
+    record.set('remindedKinds', kinds);
   }
   $app.save(record);
   return e.json(200, { ok: true });
@@ -88,9 +99,10 @@ routerAdd('POST', '/api/tracker/push/unsubscribe', (e) => {
 }, $apis.requireAuth('users'));
 
 // --- Cron: send due reminders --------------------------------------------------------------
-// Every minute (cheap: one list of the subscriptions; signing only happens for a due push).
-// The day is stored before the request, so overlapping runs never push twice.
-// One attempt per subscription per local day: a failure is logged (record id + status,
+// Every minute (cheap: one list of the subscriptions; queries and signing only happen for a
+// kind whose day/time has come). The day per kind is stored before the request, so overlapping
+// runs never push twice. One push per subscription per run, however many kinds are due.
+// One attempt per subscription per kind per local day: a failure is logged (record id + status,
 // never the endpoint, which is a capability URL) and not retried, so a broken key never
 // makes the server hammer a push service. 404/410 = the browser dropped the subscription:
 // the row is deleted. Superusers can run it by hand: POST /api/crons/trainingReminders.
@@ -98,6 +110,7 @@ cronAdd('trainingReminders', '* * * * *', () => {
   try {
     const wp = require(`${__hooks}/lib/webPush.js`);
     const rules = require(`${__hooks}/lib/reminderRules.js`);
+    const facts = require(`${__hooks}/lib/reminderFacts.js`);
     const subs = $app.findAllRecords('push_subscriptions');
     if (subs.length === 0) return;
     const keys = wp.parseVapidKeys($os.getenv('VAPID_PUBLIC_KEY'), $os.getenv('VAPID_PRIVATE_KEY'));
@@ -108,67 +121,60 @@ cronAdd('trainingReminders', '* * * * *', () => {
     );
     const now = Date.now();
 
-    // Per user: reminder settings + newest completed training, read once.
-    const perUser = {};
-    function userState(userId) {
-      if (perUser[userId] !== undefined) return perUser[userId];
-      let state = null;
+    // Per user: the settings row (reminder fields), read once per run.
+    const settingsOf = {};
+    function userSettings(userId) {
+      if (settingsOf[userId] !== undefined) return settingsOf[userId];
+      let data = null;
       try {
         const row = $app.findFirstRecordByFilter('settings', 'user = {:user}', { user: userId });
-        const data = JSON.parse(toString(row.get('data')) || '{}');
-        let lastTrainedAt = null;
-        try {
-          const found = new DynamicModel({ startedAt: '' });
-          $app
-            .db()
-            .newQuery(
-              "SELECT json_extract(data, '$.startedAt') AS startedAt FROM workouts " +
-                "WHERE user = {:user} AND (deleted IS NULL OR deleted = FALSE) " +
-                "AND json_extract(data, '$.status') = 'completed' " +
-                "ORDER BY json_extract(data, '$.startedAt') DESC LIMIT 1",
-            )
-            .bind({ user: userId })
-            .one(found);
-          lastTrainedAt = found.startedAt || null;
-        } catch (_) {
-          lastTrainedAt = null; // no completed training yet
-        }
-        state = {
-          reminderEnabled: data.reminderEnabled === true,
-          reminderDays: data.reminderDays,
-          reminderTime: data.reminderTime,
-          lastTrainedAt: lastTrainedAt,
-        };
+        data = JSON.parse(toString(row.get('data')) || '{}');
       } catch (_) {
-        state = null; // no settings row (never synced): no reminder
+        data = null; // no settings row (never synced): no reminder
       }
-      perUser[userId] = state;
-      return state;
+      settingsOf[userId] = data;
+      return data;
     }
 
-    for (const sub of subs) {
-      const state = userState(sub.getString('user'));
-      if (!state || !state.reminderEnabled) continue;
+    for (let sub of subs) {
+      const userId = sub.getString('user');
+      const settings = userSettings(userId);
+      if (!settings) continue;
       let offsets = null;
       try {
         offsets = rules.normalizeOffsets(JSON.parse(toString(sub.get('utcOffsets'))));
       } catch (_) {
         offsets = null;
       }
-      const due = rules.reminderDue({
-        now: now,
-        reminderEnabled: state.reminderEnabled,
-        reminderDays: state.reminderDays,
-        reminderTime: state.reminderTime,
-        utcOffsets: offsets,
-        lastTrainedAt: state.lastTrainedAt,
-        lastRemindedOn: sub.getString('lastRemindedOn'),
-      });
-      if (!due.due) continue;
-
-      // Claim the day before sending, so an overlapping run never pushes twice.
+      if (!offsets) continue; // corrupt table: better silent than a push at the wrong hour
+      const reminded = rules.parseReminded(toString(sub.get('remindedKinds')));
+      reminded.training = sub.getString('lastRemindedOn');
+      let due;
       try {
-        sub.set('lastRemindedOn', due.day);
+        due = rules.dueKinds({
+          now: now,
+          settings: settings,
+          utcOffsets: offsets,
+          reminded: reminded,
+          getFacts: (day, needs) => facts.readFacts(rules, userId, day, offsets, needs),
+        });
+      } catch (err) {
+        $app.logger().error('push reminder: rules failed', 'subscription', sub.id, 'error', String(err));
+        continue;
+      }
+      if (due.kinds.length === 0) continue;
+
+      // Claim the day for every due kind before sending, so an overlapping run never pushes
+      // twice. One push covers all of them (the service worker combines the texts).
+      try {
+        // Re-read: the app may have refreshed the subscription (utcOffsets, remindedKinds) since the list was loaded.
+        sub = $app.findRecordById('push_subscriptions', sub.id);
+        const claimed = rules.parseReminded(toString(sub.get('remindedKinds')));
+        for (const k of due.kinds) {
+          if (k === 'training') sub.set('lastRemindedOn', due.day);
+          else claimed[k] = due.day;
+        }
+        sub.set('remindedKinds', claimed);
         $app.save(sub);
       } catch (err) {
         $app.logger().error('push reminder: save failed', 'subscription', sub.id, 'error', String(err));

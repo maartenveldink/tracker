@@ -10,7 +10,7 @@
  */
 import { backendConfigured, pb } from './pb';
 import { notificationPermission, requestNotificationPermission } from './localNotification';
-import { isPushReminderOn, setPushReminderOn, wasRemindedToday } from './reminderStorage';
+import { isPushReminderOn, setPushReminderOn, wasRemindedToday, kindsRemindedToday } from './reminderStorage';
 import { base64UrlToBytes, bytesToBase64Url, utcOffsetTable } from './pushReminder';
 
 /**
@@ -75,7 +75,7 @@ async function register(sub: PushSubscription): Promise<void> {
   await pb.send('/api/tracker/push/subscribe', {
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    body: { endpoint: sub.endpoint, utcOffsets: utcOffsetTable(Date.now()), remindedToday: wasRemindedToday() },
+    body: { endpoint: sub.endpoint, utcOffsets: utcOffsetTable(Date.now()), remindedToday: wasRemindedToday(), remindedKinds: kindsRemindedToday() },
   });
 }
 
