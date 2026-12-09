@@ -84,18 +84,42 @@ export interface NextTraining {
 }
 
 /**
- * The day of a multi-day schema that is up next in its rotation: completed
- * multi-day sessions of this schema modulo the rotation length. Null for
+ * The day of a multi-day schema that is up next in its rotation. Null for
  * single-day schemas.
+ *
+ * Based on what was trained last, not on a count of all sessions (a count
+ * drifts after a rotation edit, older sessions or a session of a day that was
+ * removed). The rotation may hold a day twice (A, B, C, B), so the position is
+ * the one where the most recent sessions match the cyclic rotation backwards
+ * (ties: first match). Without a usable history the rotation starts at its
+ * first entry.
  */
 export function nextDayId(schema: TrainingSchema, completedWorkouts: Workout[]): string | null {
   if (!isMultiDay(schema)) return null;
   const days = getSortedDays(schema);
   if (days.length === 0) return null;
   const rotation = getRotation(schema);
-  const done = completedWorkouts.filter(w => w.schemaId === schema.id && w.schemaDayId).length;
-  const id = rotation.length > 0 ? rotation[done % rotation.length] : undefined;
-  return id ?? days[0]!.id;
+  if (rotation.length === 0) return days[0]!.id;
+
+  const history = completedWorkouts
+    .filter(w => w.schemaId === schema.id && w.schemaDayId)
+    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+    .map(w => w.schemaDayId!);
+  if (history.length === 0) return rotation[0]!;
+
+  const n = rotation.length;
+  let bestIndex = -1;
+  let bestMatch = 0;
+  for (let i = 0; i < n; i++) {
+    let match = 0;
+    while (match < history.length && match < n && history[match] === rotation[(((i - match) % n) + n) % n]) match++;
+    if (match > bestMatch) {
+      bestMatch = match;
+      bestIndex = i;
+    }
+  }
+  if (bestIndex < 0) return rotation[0]!;
+  return rotation[(bestIndex + 1) % n]!;
 }
 
 /**

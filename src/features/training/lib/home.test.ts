@@ -169,4 +169,22 @@ describe('nextDayId', () => {
     const w = [1, 2, 3].map(i => workout({ daysAgo: 10 - i, schemaId: 's2', schemaDayId: 'd' + i }));
     expect(nextDayId(multi, w)).toBe('d1');
   });
+  it('follows the last session, not the number of sessions', () => {
+    // older sessions of a former rhythm must not shift the day
+    const w = [
+      workout({ daysAgo: 9, schemaId: 's2', schemaDayId: 'd1' }),
+      workout({ daysAgo: 8, schemaId: 's2', schemaDayId: 'd1' }),
+      workout({ daysAgo: 2, schemaId: 's2', schemaDayId: 'd2' }),
+    ];
+    expect(nextDayId(multi, w)).toBe('d3');
+  });
+  it('does not repeat the day that was just trained (A, B, C, B)', () => {
+    const abcb = { ...multi, rotation: ['d1', 'd2', 'd3', 'd2'] } as unknown as TrainingSchema;
+    const seq = (ids: string[]) =>
+      ids.map((id, i) => workout({ daysAgo: ids.length - i, schemaId: 's2', schemaDayId: id }));
+    expect(nextDayId(abcb, seq(['d1', 'd2']))).toBe('d3');
+    expect(nextDayId(abcb, seq(['d1', 'd2', 'd3', 'd2']))).toBe('d1');
+    expect(nextDayId(abcb, seq(['d3', 'd2']))).toBe('d1');
+    expect(nextDayId(abcb, seq(['d3', 'd2', 'd1', 'd2']))).toBe('d3');
+  });
 });
