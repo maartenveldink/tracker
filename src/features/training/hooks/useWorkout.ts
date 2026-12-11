@@ -186,23 +186,6 @@ export async function removeWorkoutSet(
   });
 }
 
-/** Remove an entire exercise from the workout, reindexing the remaining order. */
-export async function removeWorkoutExercise(
-  workoutId: string,
-  exerciseIndex: number,
-): Promise<void> {
-  await db.transaction('rw', db.workouts, async () => {
-    const workout = await db.workouts.get(workoutId);
-    if (!workout) return;
-
-    const exercises = workout.exercises
-      .filter((_, i) => i !== exerciseIndex)
-      .map((ex, i) => ({ ...ex, order: i }));
-
-    await db.workouts.update(workoutId, { exercises, ...touchSyncMeta() });
-  });
-}
-
 /**
  * Add an ad-hoc exercise to the current workout, directly after the last
  * finished exercise (see `findInsertIndex`) and renumber `order`. Resolves to the

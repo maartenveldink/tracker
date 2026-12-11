@@ -6,7 +6,6 @@ import {
   addWorkoutSet,
   addWorkoutWarmup,
   removeWorkoutSet,
-  removeWorkoutExercise,
   addWorkoutExercise,
   updateExerciseNotes,
   updateWorkoutNotes,
@@ -86,7 +85,6 @@ import { LiveAddExerciseSheet } from '../components/LiveAddExerciseSheet';
 import { DEFAULT_BAR_WEIGHT } from '../lib/plates';
 import { LivePlatesSheet } from '../components/LivePlatesSheet';
 import { useSettings } from '../../../hooks/useSettings';
-import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { isCompletedSet, isWeightedSet } from '../lib/sets';
@@ -262,7 +260,6 @@ export function WorkoutPage() {
   useEffect(() => {
     if (restEnded) closeRestBar();
   }, [restEnded, closeRestBar]);
-  const [deleteExerciseIdx, setDeleteExerciseIdx] = useState<number | null>(null);
   // The "current exercise" pointer (the only UI state of the state machine).
   // undefined = not chosen yet: the first `todo` exercise (resume-friendly);
   // -1 = klaar-toestand.
@@ -811,20 +808,6 @@ export function WorkoutPage() {
     });
   }
 
-  async function handleDeleteExercise() {
-    if (deleteExerciseIdx === null) return;
-    const idx = deleteExerciseIdx;
-    await removeWorkoutExercise(wid, idx);
-    setDeleteExerciseIdx(null);
-    const remaining = statuses.filter((_, i) => i !== idx);
-    // A deleted pair member hands over to its partner while that one still has open sets.
-    const partner = pair && pair.includes(idx) ? pair.find(m => m !== idx)! : -1;
-    const partnerAfter = partner > idx ? partner - 1 : partner;
-    if (idx < cur) setCur(cur - 1);
-    else if (idx === cur && partnerAfter >= 0 && remaining[partnerAfter] === 'todo') setCur(partnerAfter);
-    else if (idx === cur) setCur(findNextTodo(remaining, idx - 1));
-  }
-
   async function handleAddExercise(exerciseId: string) {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -839,8 +822,6 @@ export function WorkoutPage() {
       // A pair counts as one exercise: a round in progress keeps the focus on the pair.
       const pairBusy = !!pairSets && !!pairFirst && pairSets.some(list => list.some(s => s.completed || s.skipped));
       setCur(pairBusy ? shiftIndex(cur, at) : focusAfterInsert(exercises, cur, at));
-      // Other index-keyed state shifts along with the exercises behind it.
-      setDeleteExerciseIdx(prev => (prev === null || prev < at ? prev : prev + 1));
     }
     setShowAddExercise(false);
     setShowOverview(false);
@@ -1114,9 +1095,11 @@ export function WorkoutPage() {
               >
                 Notities
               </button>
-              <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => setDeleteExerciseIdx(cur)}>
-                Oefening verwijderen
-              </button>
+              {statuses[cur] === 'todo' && (
+                <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void skipExercise(cur)}>
+                  Oefening overslaan
+                </button>
+              )}
             </div>
             {notesOpen && (
               <textarea
@@ -1241,20 +1224,6 @@ export function WorkoutPage() {
         </SheetContent>
       </Sheet>
 
-      {/* Delete-exercise confirmation */}
-      <ConfirmDialog
-        open={deleteExerciseIdx !== null}
-        title="Oefening verwijderen"
-        message={
-          deleteExerciseIdx !== null
-            ? `Wil je "${nameOf(exercises[deleteExerciseIdx]?.exerciseId ?? '') || 'deze oefening'}" uit de training verwijderen? De gelogde sets gaan verloren.`
-            : ''
-        }
-        confirmLabel="Verwijderen"
-        variant="danger"
-        onConfirm={() => void handleDeleteExercise()}
-        onCancel={() => setDeleteExerciseIdx(null)}
-      />
     </div>
   );
 }
