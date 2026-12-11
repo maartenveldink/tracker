@@ -1,5 +1,6 @@
 import type { WorkoutSet } from '../../../db/index';
 import { activeSetIndex, canRemoveLastSet, formatDecimal, type PrevSetRef } from './liveTraining';
+import { calculate1RM, estimateRepsForWeight, type OneRMFormula } from './oneRM';
 import { pairPartnerIndex } from './sets';
 import { warmupNumber, workingIndex } from './warmup';
 
@@ -365,11 +366,16 @@ function unilateralDoneRows(sets: WorkoutSet[], prevSets: PrevSetRef[]): DoneRow
  * plan, else the same set of the previous session. `null` = unknown.
  * Unilateral (D1U): an open part whose other side is logged gets that side's
  * values first (after the left part the right part starts with the same reps).
+ * With `expected`, an open set before anything is logged starts with the reps
+ * the previous session's best 1RM predicts at its weight (`expected.weight` =
+ * the weight typed in the card, else the set's own/planned/previous weight)
+ * instead of the plan's lower bound; without that 1RM the plan stays.
  */
 export function openSetValues(
   sets: WorkoutSet[],
   idx: number,
   prevSets: PrevSetRef[],
+  expected?: { formula: OneRMFormula; weight?: number | null },
 ): { weight: number | null; reps: number | null } {
   const opened = sets[idx];
   // A warm-up always starts with its own suggested weight and reps.
@@ -392,10 +398,30 @@ export function openSetValues(
     }
   }
   const prev = prevSets[workingIndex(sets, idx)] ?? prevSets[0];
+  const weight = opened?.weight ?? opened?.plannedWeight ?? prev?.weight ?? null;
+  const atWeight = expected?.weight ?? weight;
+  const fromOneRM =
+    expected && atWeight != null ? expectedReps(atWeight, prevSets, expected.formula) : null;
   return {
-    weight: opened?.weight ?? opened?.plannedWeight ?? prev?.weight ?? null,
-    reps: opened?.actualReps ?? opened?.plannedReps ?? prev?.reps ?? null,
+    weight,
+    reps: fromOneRM ?? opened?.actualReps ?? opened?.plannedReps ?? prev?.reps ?? null,
   };
+}
+
+/** Upper bound of the expected reps: the 1RM formulas mean little past this. */
+export const MAX_EXPECTED_REPS = 30;
+
+/**
+ * Reps the best estimated 1RM of the previous session predicts at `weight`
+ * (rounded, 1..MAX_EXPECTED_REPS). `null` without a weight (bodyweight) or
+ * without a weighted set last time. `prevSets` holds working sets only.
+ */
+export function expectedReps(weight: number, prevSets: PrevSetRef[], formula: OneRMFormula): number | null {
+  if (!(weight > 0)) return null;
+  const best = Math.max(0, ...prevSets.map(s => calculate1RM(s.weight, s.reps, formula)));
+  if (best <= 0) return null;
+  const reps = Math.round(estimateRepsForWeight(best, weight, formula));
+  return Math.min(MAX_EXPECTED_REPS, Math.max(1, reps));
 }
 
 /**

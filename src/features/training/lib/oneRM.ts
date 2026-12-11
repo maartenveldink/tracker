@@ -45,3 +45,21 @@ export function estimateWeightForReps(oneRM: number, reps: number, formula: OneR
       return oneRM / Math.pow(reps, 0.1);
   }
 }
+
+/**
+ * Inverse of `calculate1RM` for the reps: how many reps a known 1RM predicts at
+ * `weight` (not rounded). 1 when the weight is at or above the 1RM, 0 without data.
+ */
+export function estimateRepsForWeight(oneRM: number, weight: number, formula: OneRMFormula): number {
+  if (oneRM <= 0 || weight <= 0) return 0;
+  const ratio = oneRM / weight;
+  if (ratio <= 1) return 1;
+  switch (formula) {
+    case 'epley':
+      return 30 * (ratio - 1);
+    case 'brzycki':
+      return 37 - 36 / ratio;
+    case 'lombardi':
+      return Math.pow(ratio, 10);
+  }
+}

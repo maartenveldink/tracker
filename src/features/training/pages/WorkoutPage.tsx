@@ -483,8 +483,13 @@ export function WorkoutPage() {
 
   // Set-card values: the draft while the user edits, else the derived values of the opened set.
   const draftKey = `${exKey}:${openIdx}`;
-  const base = openSet ? openSetValues(sets, openIdx, prevLines) : { weight: null, reps: null };
   const live = draft && draft.key === draftKey ? draft : null;
+  // Expected reps follow the weight in the card, also while the user changes it.
+  const expected = {
+    formula: settings.oneRMFormula,
+    ...(live?.weight !== undefined ? { weight: parseDecimal(live.weight) } : {}),
+  };
+  const base = openSet ? openSetValues(sets, openIdx, prevLines, expected) : { weight: null, reps: null };
   const weightText = live?.weight !== undefined ? live.weight : formatDecimal(base.weight);
   const repsText = live?.reps !== undefined ? live.reps : base.reps === null ? '' : String(base.reps);
   const weightStep = weightStepForExercise(currentExercise, settings.weightSteps);

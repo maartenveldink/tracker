@@ -4,6 +4,7 @@ import {
   canRemoveOpenSet,
   doneListScrollToBottom,
   doneRows,
+  expectedReps,
   formatRestClock,
   isUnilateral,
   logicalSetNumber,
@@ -168,6 +169,43 @@ describe('openSetValues', () => {
   });
   it('is empty without any source', () => {
     expect(openSetValues([set('todo', 1, { plannedReps: null })], 0, [])).toEqual({ weight: null, reps: null });
+  });
+});
+
+describe('expected reps from the previous 1RM', () => {
+  // Epley: 60 × 10 → 1RM 80.
+  const prev = [{ weight: 60, reps: 10 }, { weight: 60, reps: 8 }];
+
+  it('predicts the reps at a weight from the best 1RM of last time', () => {
+    expect(expectedReps(60, prev, 'epley')).toBe(10);
+    expect(expectedReps(64, prev, 'epley')).toBe(8); // 30 × (80/64 − 1) = 7,5 → 8
+    expect(expectedReps(80, prev, 'epley')).toBe(1);
+    expect(expectedReps(100, prev, 'epley')).toBe(1);
+  });
+  it('works for every formula (round trip at the same weight)', () => {
+    for (const f of ['epley', 'brzycki', 'lombardi'] as const) {
+      expect(expectedReps(60, [{ weight: 60, reps: 10 }], f)).toBe(10);
+    }
+  });
+  it('is capped and empty without weight or weighted history', () => {
+    expect(expectedReps(10, prev, 'epley')).toBe(30);
+    expect(expectedReps(0, prev, 'epley')).toBeNull();
+    expect(expectedReps(60, [], 'epley')).toBeNull();
+    expect(expectedReps(60, [{ weight: 0, reps: 12 }], 'epley')).toBeNull();
+  });
+  it('replaces the plan lower bound for the first open set', () => {
+    const s = [set('todo', 1, { plannedWeight: 64, plannedReps: 6 }), set('todo', 2)];
+    expect(openSetValues(s, 0, prev, { formula: 'epley' })).toEqual({ weight: 64, reps: 8 });
+  });
+  it('follows the weight typed in the card', () => {
+    const s = [set('todo', 1, { plannedWeight: 64, plannedReps: 6 })];
+    expect(openSetValues(s, 0, prev, { formula: 'epley', weight: 60 })).toEqual({ weight: 64, reps: 10 });
+  });
+  it('keeps the plan without a previous 1RM, and logged values win', () => {
+    const s = [set('todo', 1, { plannedWeight: 64, plannedReps: 6 })];
+    expect(openSetValues(s, 0, [], { formula: 'epley' })).toEqual({ weight: 64, reps: 6 });
+    const logged = [set('done', 1, { weight: 64, actualReps: 6 }), set('todo', 2)];
+    expect(openSetValues(logged, 1, prev, { formula: 'epley' })).toEqual({ weight: 64, reps: 6 });
   });
 });
 
