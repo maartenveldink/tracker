@@ -142,7 +142,7 @@ text); fixed bottom row with the rest ring (`rest-timer` while running, `rest-ri
 ("Set klaar" / "Opslaan" for an opened logged set / "Volgende oefening" / "Laatste oefening afronden"). Decisions (owner
 not reachable, DESIGN §12 defaults): "Set verwijderen" is a muted text button under the card, only on the opened last,
 not yet logged set; an opened logged set also offers "Set terugzetten" (undo completion). Skip/add exercises only via
-the overview sheet. Notes, per-exercise rest and "Oefening verwijderen" stay as text buttons under the Gedaan list.
+the overview sheet. Notes, per-exercise rest and "Oefening overslaan" (same action as "Overslaan" in the overview sheet: open sets become skipped, logged sets stay, undo via "Terugzetten"; only while the exercise has open sets) stay as text buttons under the Gedaan list. Removing an exercise from a workout is only possible on the workout edit page.
 **Verwachting uit het schema** (`lib/plannedReps.ts`, pure + tests): alleen in de set-kaart voor de geopende set (geen chip bovenin): `set-goal` "Doel 8–12" onder Herhalingen (`plannedReps`/`plannedRepsMax`) en `set-goal-weight` "Doel 60 kg" onder Gewicht (`plannedWeight`; niet bij 0/afwezig = bodyweight, dan blijft de regel leeg maar gereserveerd zodat de kolommen uitgelijnd blijven); zonder plan (vrije training) geen van beide.
 Supersets of two follow E2 (see "Training E2" below); larger groups keep the B1 view per member with the pill (B2 rejected).
 
@@ -200,7 +200,7 @@ A superset of exactly two members (`isSupersetPair`, neither unilateral) follows
 (`LiveSupersetProgress`, pure rules in `lib/supersetRegistration.ts`): one zigzag on the shared scroll row, A (first member) on
 the top row and B on the bottom row, order A1 → B1 → A2 → B2, `A`/`B` in the gutter, the number in a dot is the round
 (`superset-dot`, `data-set`/`data-part`/`data-shown`); a small grey "Superset" above the timer (`superset-label`), no pill. The
-opened part's exercise is the current exercise, so name, "Vorige keer", goal, set card, notes and "Oefening verwijderen" follow
+opened part's exercise is the current exercise, so name, "Vorige keer", goal, set card, notes and "Oefening overslaan" follow
 it. Data model unchanged: round i = set i of A + set i of B, rounds = the longest set list; a member with fewer sets has an
 **empty part** in the later rounds (no dot, no line of its own, the line runs on to the next existing part; never open/done).
 Default opened part = the first unsettled part in zigzag order (`firstOpenPart`; the page derives the shown member from it unless

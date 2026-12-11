@@ -26,7 +26,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatTile } from '@/components/ui/stat-tile';
-import { X, ArrowRight, Share2, Trash2, TrendingUp, Trophy, Flame } from 'lucide-react';
+import { X, Check, Share2, Trash2, TrendingUp, Trophy, Flame } from 'lucide-react';
 import { shareText } from '../../../lib/share';
 
 function formatDate(date: Date): string {
@@ -412,25 +412,15 @@ export function WorkoutSummaryPage() {
         </section>
       )}
 
-      {/* Share + next session */}
+      {/* Share + done (back where you came from, else Home; never straight into another session) */}
       <div className="flex flex-col gap-3 px-4 pb-8 pt-6">
         <Button variant="outline" className="w-full" onClick={() => setShowShare(true)}>
           <Share2 className="h-4 w-4" />
           Training delen
         </Button>
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => {
-            if (workout.schemaId) {
-              navigate('/start', { state: { suggestedSchemaId: workout.schemaId } });
-            } else {
-              navigate('/start');
-            }
-          }}
-        >
-          <ArrowRight className="h-4 w-4" />
-          Volgende sessie starten
+        <Button size="lg" className="w-full" onClick={() => navigate(navState?.from ?? '/')}>
+          <Check className="h-4 w-4" />
+          Klaar
         </Button>
       </div>
 
