@@ -367,7 +367,7 @@ function unilateralDoneRows(sets: WorkoutSet[], prevSets: PrevSetRef[]): DoneRow
  * Unilateral (D1U): an open part whose other side is logged gets that side's
  * values first (after the left part the right part starts with the same reps).
  * With `expected`, an open set before anything is logged starts with the reps
- * the previous session's best 1RM predicts at its weight (`expected.weight` =
+ * the previous session predicts at its weight (`expectedReps`) (`expected.weight` =
  * the weight typed in the card, else the set's own/planned/previous weight)
  * instead of the plan's lower bound; without that 1RM the plan stays.
  */
@@ -412,14 +412,23 @@ export function openSetValues(
 export const MAX_EXPECTED_REPS = 30;
 
 /**
- * Reps the best estimated 1RM of the previous session predicts at `weight`
- * (rounded, 1..MAX_EXPECTED_REPS). `null` without a weight (bodyweight) or
- * without a weighted set last time. `prevSets` holds working sets only.
+ * Reps the previous session predicts at `weight` (rounded, 1..MAX_EXPECTED_REPS):
+ * the best estimated 1RM of last time's sets **closest in weight** to `weight`,
+ * converted back to reps. Only the nearest weight counts, because a 1RM from a
+ * much heavier (or lighter) set extrapolates badly: 32 kg × 12 last time would
+ * predict 26 reps at 24 kg, while the 24 kg sets of that session did 10-15.
+ * `null` without a weight (bodyweight) or without a weighted set last time.
+ * `prevSets` holds working sets only.
  */
 export function expectedReps(weight: number, prevSets: PrevSetRef[], formula: OneRMFormula): number | null {
   if (!(weight > 0)) return null;
-  const best = Math.max(0, ...prevSets.map(s => calculate1RM(s.weight, s.reps, formula)));
-  if (best <= 0) return null;
+  const weighted = prevSets.filter(s => s.weight > 0 && s.reps > 0);
+  if (weighted.length === 0) return null;
+  const distance = (s: PrevSetRef) => Math.abs(s.weight - weight);
+  const nearest = Math.min(...weighted.map(distance));
+  const best = Math.max(
+    ...weighted.filter(s => distance(s) === nearest).map(s => calculate1RM(s.weight, s.reps, formula)),
+  );
   const reps = Math.round(estimateRepsForWeight(best, weight, formula));
   return Math.min(MAX_EXPECTED_REPS, Math.max(1, reps));
 }
