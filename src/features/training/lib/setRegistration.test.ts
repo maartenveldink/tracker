@@ -187,6 +187,19 @@ describe('expected reps from the previous 1RM', () => {
       expect(expectedReps(60, [{ weight: 60, reps: 10 }], f)).toBe(10);
     }
   });
+  it('uses the sets closest in weight, not a far heavier extra set', () => {
+    // Last time: 24 kg × 10/15/15 plus an extra 32 kg × 12 (1RM 44,8 → 26 reps at 24 kg).
+    const last = [
+      { weight: 24, reps: 10 },
+      { weight: 24, reps: 15 },
+      { weight: 24, reps: 15 },
+      { weight: 32, reps: 12 },
+    ];
+    expect(expectedReps(24, last, 'epley')).toBe(15);
+    expect(expectedReps(32, last, 'epley')).toBe(12);
+    // 26 kg is nearest to the 24 kg sets: 1RM 36 → 11,5 → 12.
+    expect(expectedReps(26, last, 'epley')).toBe(12);
+  });
   it('is capped and empty without weight or weighted history', () => {
     expect(expectedReps(10, prev, 'epley')).toBe(30);
     expect(expectedReps(0, prev, 'epley')).toBeNull();
