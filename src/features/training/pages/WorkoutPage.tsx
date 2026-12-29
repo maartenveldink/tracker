@@ -45,7 +45,6 @@ import { compareSessions, finishedBetterThanLastTime, weightedLines } from '../l
 import { CelebrationEffects, prefersReducedMotion } from '../components/CelebrationEffects';
 import { ExerciseMoment } from '../components/ExerciseMoment';
 import {
-  canRemoveOpenSet,
   doneRows,
   isUnilateral,
   logicalSetNumber,
@@ -694,14 +693,6 @@ export function WorkoutPage() {
     }
   }
 
-  /** "Set verwijderen": the opened last set, only while it is not logged. */
-  async function handleRemoveOpenSet() {
-    if (!current || !canRemoveOpenSet(sets, openIdx)) return;
-    closeOpenedSet();
-    // Removing the only open set finishes the exercise too.
-    celebrateIfFinished(await removeWorkoutSet(wid, cur, sets.length - 1), true);
-  }
-
   /** "Opwarmen toevoegen": warm-up sets in front of the working sets (fixed default, see `warmupSets`). */
   async function handleAddWarmup() {
     if (!current || busyRef.current || warmupLines.length === 0) return;
@@ -1041,7 +1032,7 @@ export function WorkoutPage() {
                 {inputError === 'weight' ? WEIGHT_ERROR : REPS_ERROR}
               </p>
             )}
-            {openSet && (openSet.completed || openSet.warmup || canRemoveOpenSet(sets, openIdx)) && (
+            {openSet && (openSet.completed || openSet.warmup) && (
               <div className="flex justify-center">
                 {openSet.completed ? (
                   <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleUncomplete()}>
@@ -1051,11 +1042,7 @@ export function WorkoutPage() {
                   <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleRemoveWarmup()}>
                     Opwarmset verwijderen
                   </button>
-                ) : (
-                  <button type="button" className={cn(textBtn, 'text-muted')} onClick={() => void handleRemoveOpenSet()}>
-                    Set verwijderen
-                  </button>
-                )}
+                ) : null}
               </div>
             )}
           </div>
@@ -1063,6 +1050,49 @@ export function WorkoutPage() {
 
         {!openSet && moment?.improved && <ExerciseMoment comparison={moment} animate={animateMoment} />}
 
+        <p className="sr-only" aria-live="polite" data-testid="rest-ended-announcement">
+          {restEnded && !restTimer ? 'Rust voorbij, volgende set' : ''}
+        </p>
+      </div>
+
+      {/* Fixed bottom row in thumb reach: rest ring + main button (DESIGN §5, B1),
+          or the rest bar over the full width while setting the rest (E1). */}
+      <div className="mt-4 flex flex-col gap-2 px-screen-x">
+        <div className="flex items-center gap-3">
+          {showRing && restBarOpen ? (
+            <LiveRestBar
+              seconds={restBarSeconds(restTimer, restIdleSeconds)}
+              running={!!restTimer}
+              onAdjust={adjustRestFromBar}
+              onDone={finishRestBar}
+            />
+          ) : (
+            <>
+              {showRing && (
+                <LiveRestRing
+                  timer={restTimer}
+                  idleSeconds={restIdleSeconds}
+                  ended={restEnded}
+                  after={restAfter}
+                  onOpen={openRestBar}
+                />
+              )}
+              {/* An exercise without sets has nothing to log: add one via the plus dot. */}
+              <Button size="xl" className="min-w-0 flex-1" onClick={handlePrimary} disabled={action === 'set' && openIdx < 0}>
+                {primaryLabel(action)}
+              </Button>
+            </>
+          )}
+        </div>
+        {finished && (
+          <Button variant="secondary" size="lg" onClick={openAdd}>
+            + Oefening toevoegen
+          </Button>
+        )}
+      </div>
+
+      {/* Below the buttons: logged sets, warm-up, notes and rest (the buttons stay high, within thumb reach). */}
+      <div className="flex flex-col gap-4 px-screen-x pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
         {current && (
           <LiveDoneList
             rows={rows}
@@ -1128,48 +1158,6 @@ export function WorkoutPage() {
           </div>
         )}
 
-        <p className="sr-only" aria-live="polite" data-testid="rest-ended-announcement">
-          {restEnded && !restTimer ? 'Rust voorbij, volgende set' : ''}
-        </p>
-      </div>
-
-      {/* Flexible empty space between the content and the thumb zone is intended (DESIGN §5). */}
-      <div className="flex-1" />
-
-      {/* Fixed bottom row in thumb reach: rest ring + main button (DESIGN §5, B1),
-          or the rest bar over the full width while setting the rest (E1). */}
-      <div className="sticky bottom-0 z-30 mt-4 flex flex-col gap-2 bg-bg px-screen-x pb-[max(2rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="flex items-center gap-3">
-          {showRing && restBarOpen ? (
-            <LiveRestBar
-              seconds={restBarSeconds(restTimer, restIdleSeconds)}
-              running={!!restTimer}
-              onAdjust={adjustRestFromBar}
-              onDone={finishRestBar}
-            />
-          ) : (
-            <>
-              {showRing && (
-                <LiveRestRing
-                  timer={restTimer}
-                  idleSeconds={restIdleSeconds}
-                  ended={restEnded}
-                  after={restAfter}
-                  onOpen={openRestBar}
-                />
-              )}
-              {/* An exercise without sets has nothing to log: add one via the plus dot. */}
-              <Button size="xl" className="min-w-0 flex-1" onClick={handlePrimary} disabled={action === 'set' && openIdx < 0}>
-                {primaryLabel(action)}
-              </Button>
-            </>
-          )}
-        </div>
-        {finished && (
-          <Button variant="secondary" size="lg" onClick={openAdd}>
-            + Oefening toevoegen
-          </Button>
-        )}
       </div>
 
       <LiveOverviewSheet
