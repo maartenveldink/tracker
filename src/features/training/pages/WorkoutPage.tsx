@@ -19,6 +19,7 @@ import {
 } from '../hooks/useWorkout';
 import { useExercises, useExerciseLookup, updateExercise } from '../hooks/useExercises';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { daysAgo } from '../lib/home';
 import { resolveRestSeconds } from '../lib/restTime';
 import { shiftIndex } from '../lib/insertPosition';
 import { resolveStep, steppedWeight, weightStepForExercise } from '../lib/weightStep';
@@ -155,6 +156,26 @@ function findPreviousLines(
     }
   }
   return [];
+}
+
+/** Start date of the session that `findPreviousLines` reads from, if any. */
+function findPreviousDate(
+  exerciseId: string,
+  completedWorkouts: Workout[],
+  currentWorkoutId: string | undefined,
+): Date | null {
+  for (let i = completedWorkouts.length - 1; i >= 0; i--) {
+    const w = completedWorkouts[i];
+    if (!w || w.id === currentWorkoutId) continue;
+    if (w.exercises.find(e => e.exerciseId === exerciseId)?.sets.some(isCompletedSet)) return new Date(w.startedAt);
+  }
+  return null;
+}
+
+function agoLabel(days: number): string {
+  if (days <= 0) return 'vandaag';
+  if (days === 1) return 'gisteren';
+  return `${days} dagen geleden`;
 }
 
 // E3-12: short beep via WebAudio when the rest timer ends.
@@ -298,6 +319,14 @@ export function WorkoutPage() {
     const map = new Map<string, PrevSetRef[]>();
     for (const ex of workout?.exercises ?? []) {
       if (!map.has(ex.exerciseId)) map.set(ex.exerciseId, findPreviousLines(ex.exerciseId, completedWorkouts, workoutId));
+    }
+    return map;
+  }, [workout, completedWorkouts, workoutId]);
+
+  const previousDates = useMemo(() => {
+    const map = new Map<string, Date | null>();
+    for (const ex of workout?.exercises ?? []) {
+      if (!map.has(ex.exerciseId)) map.set(ex.exerciseId, findPreviousDate(ex.exerciseId, completedWorkouts, workoutId));
     }
     return map;
   }, [workout, completedWorkouts, workoutId]);
@@ -858,10 +887,11 @@ export function WorkoutPage() {
   const title = finished
     ? exercises.length === 0 ? 'Vrije training' : 'Training klaar'
     : nameOf(current!.exerciseId);
+  const prevDate = current ? previousDates.get(current.exerciseId) ?? null : null;
   const subline = finished
     ? exercises.length === 0 ? 'Voeg je eerste oefening toe.' : 'Rond af, of voeg nog een oefening toe.'
     : prevLines.length > 0
-      ? `Vorige keer: ${formatPrevLine(prevLines)}`
+      ? `Vorige keer${prevDate ? ` (${agoLabel(daysAgo(prevDate))})` : ''}: ${formatPrevLine(prevLines)}`
       : 'Geen eerdere sessie';
   // D1U: an exercise logged per side shows the zigzag (one dot per side) instead of B1's dots.
   const unilateral = isUnilateral(sets);
